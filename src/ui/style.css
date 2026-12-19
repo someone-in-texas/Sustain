@@ -1,0 +1,815 @@
+:root{color-scheme:dark;--night:#110f21;--ivory:#fff2cc;--ash:#e6d3c3;--brass:#ffca77;--edge:#f7b77963;--deep:#160e23e8;--hit:clamp(42px,4.1vw,58px);--inset:clamp(10px,2.1vw,38px);font:100%/1.35 Avenir,"Avenir Next",system-ui,sans-serif;--title:Georgia,"Times New Roman",serif;color:var(--ivory);background:var(--night);font-synthesis:none}
+*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#game{width:100vw;height:100vh;height:100dvh;display:grid;place-items:center;isolation:isolate;position:relative;background:linear-gradient(#10112c,#0d0916)}
+#stage,#surface{grid-area:1/1;width:min(100vw,177.77778vh);width:min(100vw,177.77778dvh);aspect-ratio:16/9;position:relative}
+#surface{z-index:2;pointer-events:none}
+canvas{display:block;position:absolute;inset:0;height:100%;width:100%;image-rendering:pixelated;image-rendering:-webkit-optimize-contrast;image-rendering:pixelated;touch-action:none;outline:none;cursor:pointer}
+#wordmark{position:absolute;top:9.4%;left:55.9%;width:34.8%;pointer-events:none;filter:drop-shadow(0 2px 1px #36102c) drop-shadow(0 1px 12px #352151);animation:arrive 1.35s ease both;transition:opacity .68s ease}
+#wordmark.gone{animation:none;opacity:0}
+@keyframes arrive{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+button{min-height:var(--hit);padding:.65rem 1.1rem;display:inline-flex;gap:.58rem;align-items:center;justify-content:center;vertical-align:middle;font:inherit;font-size:clamp(.92rem,1.15vw,1.25rem);font-weight:520;line-height:1.2;letter-spacing:.01em;color:var(--ivory);background:var(--deep);border:1px solid var(--edge);border-radius:7px;box-shadow:0 2px 0 #11091b52;cursor:pointer;pointer-events:auto;touch-action:none}
+button,button svg{flex-shrink:0}
+button svg{width:1.42rem;height:1.42rem}
+button:focus-visible,input:focus-visible,dialog :focus{outline:3px solid #fff3b7;outline-offset:3px}
+dialog :focus{scroll-margin-block:1.2rem}
+button:active{filter:brightness(1.16);transform:translateY(1px)}
+@media(hover:hover){button:hover{color:white;border-color:var(--brass);background-color:#43263b}button.gold:hover,button.primary:hover{color:#221222;background:#fff0bb}}
+button.gold,button.primary,button.engaged,.pedal[aria-pressed=true]{background:#ffda96;color:#32172a;box-shadow:inset 0 1px 0 #fff3bd,0 2px 0 #7c3e32;border-color:#ffe9ae}
+button.gold{font-weight:650}
+button.engaged{opacity:1}
+button.symbol{padding:0;min-width:var(--hit);gap:.5rem;background:#140f24bd;color:#ffefc8;border-color:#ffdb9633}
+button.symbol.cass{padding:0 .85rem}
+button.symbol.engaged{background:var(--brass);color:#311d24}
+button.symbol.dir{background:var(--deep);width:calc(var(--hit)*1.17);border-color:var(--edge)}
+button.dir svg{width:1.7rem;height:1.7rem}
+kbd{display:inline-block;flex-shrink:0;padding:.19em .38em;min-width:1.62em;font:550 .85em/1.2 ui-monospace,Menlo,Consolas,monospace;text-align:center;border:1px solid currentColor;border-radius:4px;opacity:.88}
+.top,.strip{position:absolute;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding-left:max(var(--inset),env(safe-area-inset-left));padding-right:max(var(--inset),env(safe-area-inset-right))}
+.top{top:max(0px,env(safe-area-inset-top));padding-top:min(1.6vw,22px)}
+.top>div,.strip>div,.dirs,.walkkey{display:flex;align-items:center;gap:clamp(6px,.65vw,12px)}
+.top{opacity:.84;transition:opacity .22s}
+.top:hover,.top:focus-within{opacity:1}
+.strip{bottom:max(0px,env(safe-area-inset-bottom));padding-bottom:min(1.55vw,26px)}
+.strip>div:empty{display:none}
+.strip .lens-reading{position:relative;cursor:default;box-shadow:none;color:var(--brass);opacity:1;border-style:dashed}
+.strip .lens-reading>*{visibility:hidden}
+.strip .lens-reading::after{content:attr(aria-label);position:absolute;inset:0;display:grid;place-items:center}
+.strip .extras{position:absolute;left:50%;transform:translateX(-50%);justify-content:center}
+.walkkey{color:#fff2ce;font-size:clamp(.92rem,1.05vw,1.2rem);text-shadow:0 1px 2px #10091d;white-space:nowrap;padding:.54em .85em;border-radius:7px;background:#1a1026cc}
+.walkkey kbd+span+kbd{margin-left:.56rem}
+.notes{display:flex;gap:2px;pointer-events:auto;height:var(--hit);box-shadow:0 2px 6px #1a0a20;outline:3px solid #2b1626;border-radius:4px;overflow:hidden;background:#2b1626}
+.notes button{position:relative;background:linear-gradient(#e7cc9e,#fff5de 60%,#f7ddae);color:#573824;padding:0 0 .24em;align-items:flex-end;width:clamp(28px,3vw,54px);font-size:.84rem;border:0;border-radius:0;box-shadow:inset 0 -3px #ba8665}
+/* Each key keeps its pitch and shortcut on separate baselines, including
+   at a doubled default type size. A fingertip needs just the pitch. */
+#hud .notes:not(.controller) button{flex-direction:column;align-items:center;justify-content:space-between;gap:0;padding:3px 0 6px;line-height:1;font-size:min(.96rem,calc(var(--hit)*.42))}
+.notes:not(.controller) button::before{content:attr(data-pitch);line-height:1;color:#663d23;font-weight:600;font-size:min(.9em,calc(var(--hit)*.32))}
+#hud .notes:not(.controller) button:empty{justify-content:center}
+.notes:not(.controller) button:empty::before{font-size:min(1.12em,calc(var(--hit)*.39))}
+.notes:not(.controller) button:is(.lit,[data-ring],:hover,:focus-visible)::before{color:#532111;font-weight:750}
+.notes button:focus-visible{outline-offset:-4px;outline-color:#461e34}
+.notes button:is(:hover,:active,.lit){color:#48200e;background:#ffc160;box-shadow:inset 0 0 8px #ffa140,inset 0 -4px #c85d39;transform:translateY(2px)}
+.notes.controller button{align-items:center;font-weight:600;padding:0}
+.notes.controller button.aimed{outline:3px solid #952342;outline-offset:-4px;color:#4e0e28}
+.notes.controller button.aimed::after{content:"";position:absolute;inset:auto auto 5px;width:8px;height:4px;background:#952342}
+@media(max-width:max(990px,45em)){.walkkey.note-choice{display:none}}
+.dots{border-radius:6px;display:flex;gap:7px;padding:13px 14px;background:var(--deep)}
+.dots i{width:10px;height:10px;border:1px solid #ffdb91;border-radius:50%}
+.dots i.filled{background:var(--brass);box-shadow:0 0 7px #ffc456}
+.opening .strip,.asking .strip{justify-content:center}
+.opening .strip .walkkey{background:#170f23ec}
+.opening .strip button{background:#1b1024ef;color:#ffdfaa;box-shadow:none;border:1px solid #ffd38d92}
+.opening .top{opacity:.72}
+#words{position:absolute;bottom:calc(2.3vw + max(var(--hit), 2.45rem) + 4px);left:50%;width:min(94%,47rem);text-align:center;transform:translateX(-50%);text-wrap:balance}
+#speech,#captions{display:table;margin:.38rem auto 0;color:#fff4d8;background:#140f21e8;font:400 clamp(1.07rem,1.6vw,1.8rem)/1.36 var(--title);padding:.4em .85em;border-radius:5px;text-shadow:0 1px 1px #130720}
+#captions{font:500 clamp(.9rem,1.08vw,1.28rem)/1.25 system-ui,sans-serif;color:#ffe8b9}
+#speech:empty,#captions:empty{display:none}
+.quiet .top,.asking .top{opacity:.22}
+.quiet .top:hover,.asking .top:focus-within{opacity:.86}
+body.rim:not(.high) #hud .top:not(:hover,:focus-within){opacity:.7;transition-duration:1.8s}
+button.star-gesture{position:absolute;cursor:grab;left:calc(var(--star-x,78%) - 24px);top:calc(var(--star-y,20%) - 24px);padding:0;width:48px;height:48px;border:0;background:none;box-shadow:none;opacity:0}
+.star-gesture:focus-visible{opacity:1}
+#turn-key{display:none;position:absolute;top:calc(var(--star-y,20%) + clamp(23px,3.7vw,54px));left:min(var(--star-x,78%),100% - 3.6em);transform:translateX(-50%);gap:.52em;align-items:center;white-space:nowrap;color:var(--ivory);font-size:clamp(15px,1rem,21px);background:#110d23f2;padding:.37em .66em;border-radius:.52em;border:1px solid #f3be7299;opacity:0;transition:opacity .42s ease;pointer-events:none}
+.quiet #turn-key{display:flex}
+.quiet #turn-key.show{opacity:1;transition-duration:.16s}
+#turn-key kbd{font-size:1em;color:var(--brass)}
+.quiet .strip,.quiet .strip>.extras{position:absolute;inset:0;transform:none;width:100%;height:100%;padding:0}
+.quiet .strip{z-index:-1}
+.credit-text{display:flex;flex-direction:column;align-items:center;gap:.65rem;text-align:center}
+.credit-text>img{height:clamp(58px,7vw,96px);margin-bottom:.8rem}
+.credit-text p{font-size:clamp(.96rem,1.14vw,1.3rem);color:#f0d9ba;margin:0}
+.credit-text div{display:flex;gap:.5rem;margin-top:1rem}
+.credits .strip{inset:0;background:#100a1de6;justify-content:center;padding:0;animation:arrive 1.25s ease both}
+.credits .top{z-index:3}
+dialog{pointer-events:auto;padding:1.65rem clamp(1.1rem,3vw,2.15rem) 1.8rem;max-width:min(92vw,30rem);width:100%;max-height:calc(100dvh - 1.8rem);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;background:linear-gradient(#271a32,#171224);border:1px solid #c39769;border-radius:12px;box-shadow:0 10px 50px #0603159e,inset 0 0 0 4px #211629,inset 0 0 0 5px #efb97225;color:#ffeacd;scrollbar-width:thin}
+dialog::backdrop{background:#100c20a8;backdrop-filter:blur(2px)}
+dialog[open]{display:grid;gap:.65rem}
+dialog button{width:100%;min-height:44px;font-size:1rem;padding:.72rem;touch-action:pan-y}
+dialog h2{font:normal 2rem/1.16 var(--title);text-align:center;margin:0 0 .32rem}
+dialog p{margin:0 auto .3rem;line-height:1.5;text-align:center;text-wrap:pretty}
+dialog .bare{border-color:transparent;color:#ffd395;background:none;box-shadow:none}
+dialog .grid,.pairs{display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
+dialog .current{border-color:var(--brass)}
+/* At small heights Resume is below the fold. Keep a way out beside
+   the title as well. Focus still opens on the first slider. */
+.settings-heading{display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+.settings-heading h2{grid-column:2;margin:0}
+dialog .close-settings{padding:0;width:44px;height:44px}
+dialog .close-settings svg{width:20px;height:20px}
+dialog dl{margin:0}
+dialog dl>div{display:flex;justify-content:space-between;padding:.49rem 0;border-bottom:1px solid #f8daae25}
+dialog dd{text-align:right;margin-left:1em}
+dialog dt{color:var(--brass);white-space:nowrap;display:flex;gap:.4em;align-items:center}
+dialog dt svg{height:1.26em;width:1.26em;flex-shrink:0}
+input{accent-color:#ffcc80;cursor:pointer}
+.adjust{display:grid;gap:.55rem;align-items:center;grid-template-columns:7.5rem 1fr 3.2rem;min-height:42px}
+.adjust output{text-align:right;font-variant-numeric:tabular-nums}
+.adjust input{width:100%;height:30px}
+.check{display:flex;align-items:center;gap:.4rem;min-height:44px;cursor:pointer}
+.check input{width:20px;height:20px;flex-shrink:0}
+.check span,.adjust{font-size:.98rem}
+body.high{--deep:#10091e;--ivory:#fff;--edge:#fff7cd}
+.high .top,.high .quiet .top{opacity:1}
+.high :is(button:not(.gold,.primary),#speech,#captions,.walkkey){background-color:#10091e;color:white;border-color:#ffefc8}
+/* Keep pitch, number and controller cursor visible together. The pressed
+   key reverses the entire face, including the pitch printed above it. */
+.high #hud .notes button{background:#fffaea;color:#10091e;box-shadow:inset 0 -3px 0 #ae9578}
+.high #hud .notes button:hover{background:#ffdb91}
+.high #hud .notes button.lit{background:#241331;color:white;box-shadow:inset 0 -4px 0 #ffda78;outline-color:#ffda78}
+.high #hud .notes button.lit::before{color:inherit}
+.high #hud .notes button.aimed.lit::after{background:#ffda78}
+.high #hud button.star-gesture{opacity:1;background:radial-gradient(circle,transparent 2px,#10091eee 5px 12px,transparent 17px);color:white}
+.calm *{animation:none!important;transition:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:1150px),(max-height:540px) {
+  :root{--hit:44px;--inset:12px}
+  button{padding:.53rem .75rem;gap:.42rem}
+  .pedal svg{display:none}
+  .strip .extras{left:46%}
+  .strip .notes button{width:clamp(26px,3vw,34px)}
+  .late .strip .extras{bottom:calc(var(--hit) + 1.7vw + .5rem);left:50%}
+  .late #words{bottom:calc(2 * var(--hit) + 3vw + .5rem)}
+}
+@media(max-width:920px) and (orientation:landscape) {
+  :root{--inset:8px}
+  .strip .extras{position:static;transform:none}
+  .late .strip .extras{position:absolute;transform:translateX(-50%)}
+  .strip>div{gap:4px}
+  .strip button{padding:.46rem .65rem}
+  .top>div{gap:.32rem}
+  .top button.symbol.cass{padding:0 .5rem}
+  .strip>.extras:has(.notes){flex:1;min-width:0;justify-content:center}
+  .notes{max-width:100%}
+  .notes button{padding:.25rem;flex-shrink:1;min-width:0}
+  .late-dirs{display:flex;gap:8px}
+  .walkkey{font-size:.85rem}
+  #speech{font-size:1rem}
+  .touch .strip .start:has(.dirs) .back-btn{min-width:0}
+  dialog[open]{padding:1rem 1.3rem;max-width:min(92vw,38rem);gap:.46rem}
+  dialog h2{font-size:1.5rem}
+  .credit-text{gap:.2rem}
+}
+@media(max-width:650px) and (orientation:landscape){
+  :root{--hit:40px}
+  .strip button,.walkkey{font-size:.875rem}
+  .strip .extras:has(.notes){position:absolute;bottom:calc(var(--hit) + 1.5vw + .4rem);left:50%;transform:translateX(-50%)}
+  .strip button kbd{display:none}
+  .piano .strip:has(.dots) .dots{display:none}
+  #words{bottom:calc(2.5vw + var(--hit))}
+  #hud:has(.notes) + #words{bottom:calc(2*var(--hit) + 4vw)}
+}
+@media(orientation:portrait){
+  :root{--hit:50px;--inset:clamp(10px,4vw,24px)}
+  #game{display:block;--art-y:max(75px,calc((100dvh - 56.25vw)*.34))}
+  #stage{position:absolute;top:var(--art-y);width:100%;border-block:1px solid #ffca6833;box-shadow:0 22px 70px #060613}
+  #surface{width:100%;height:100%;position:absolute;inset:0;aspect-ratio:auto}
+  .top{padding-top:var(--inset)}
+  .strip{bottom:max(16px,env(safe-area-inset-bottom));flex-direction:column;gap:12px}
+  .strip .extras,.late .strip .extras{order:-1;position:static;transform:none;flex-wrap:wrap}
+  .strip .actions{gap:10px}
+  .strip .dirs{display:flex;gap:8px}
+  .strip button{font-size:1rem;padding:.66rem 1rem}
+  .strip button kbd{display:none}
+  .strip .walkkey{font-size:clamp(.83rem,4vw,1rem);gap:.38rem;padding-inline:.55rem}
+  .strip .notes button{width:10.55vw;min-width:0;padding:.32em}
+  #words,.late #words{position:absolute;top:calc(var(--art-y) + 56.25vw + .45rem);bottom:auto;width:94%}
+  #speech{font-size:1.15rem}
+  .quiet button.star-gesture{top:calc(var(--art-y) + var(--star-rise,11.25vw) - 24px)}
+  .quiet #turn-key{top:calc(var(--art-y) + var(--star-rise,11.25vw) + 24px)}
+  .opening .strip{bottom:calc(var(--art-y) - 1.9rem)}
+  .opening .start{display:none}
+  .opening .actions button{min-width:12rem}
+  .late-dirs{display:flex;gap:1rem;align-items:center}
+  .credits .strip{top:0;bottom:0}
+  .credits .top{padding-top:14px}
+  dialog .pairs{grid-template-columns:1fr}
+  .adjust{grid-template-columns:6rem 1fr 3rem}
+  .top>div{gap:6px}
+  .top button.symbol.cass{padding:0 .46rem}
+}
+@media(orientation:portrait) and (max-height:740px){
+  :root{--hit:44px}
+  #game{--art-y:max(69px,calc((100dvh - 56.25vw)*.24))}
+  .strip{gap:6px;bottom:max(10px,env(safe-area-inset-bottom))}
+  .strip button{font-size:.905rem;padding:.5rem .75rem}
+  #speech{font-size:1rem;padding:.27em .6em}
+  .late .strip .extras button{min-height:38px}
+}
+
+/* Keep the title and the star over the ridge clear of controls. */
+.opening .top,.quiet .top,.asking .top{justify-content:flex-start}
+.top>div:empty{display:none}
+.quiet .strip>.extras{inset:0;transform:none}
+.late-dirs{display:flex;gap:12px}
+dialog dt{white-space:normal;max-width:48%}
+dialog dd{max-width:55%}
+@media(orientation:landscape) {
+  #words{margin-bottom:env(safe-area-inset-bottom)}
+  .top{justify-content:flex-start;gap:clamp(8px,1.55vw,18px)}
+}
+@media(orientation:landscape) and (max-height:540px){
+  .late .strip .extras:not(:empty){gap:5px}
+}
+
+/* Leave the lower mechanism visible only on the last visit. */
+#hud .strip{transition:opacity .19s ease}
+#hud .top{transition:opacity .23s ease}
+.resting #hud :is(.strip,.top):not(:focus-within){opacity:.13;transition-duration:1.4s}
+.touch.resting #hud :is(.strip,.top):not(:focus-within){opacity:.42}
+.listening #hud .top:not(:hover,:focus-within){opacity:.54}
+.high.listening #hud .top{opacity:1}
+.tip{font-size:.92em}
+@media (orientation:landscape){
+  .asking #words{top:auto;bottom:calc(var(--hit) + max(1.9vw,10px) + .8rem);left:auto;right:max(var(--inset),env(safe-area-inset-right));width:min(41%,25rem);transform:none;text-align:right}
+  .asking #speech,.asking #captions{margin-right:0}
+  .asking .strip{justify-content:flex-end}
+  .piano .strip .extras{position:static;transform:none;margin-left:auto;flex:none;justify-content:flex-end}
+  .piano #words,.listening #words{top:18%;bottom:auto;left:auto;right:var(--inset);width:36%;transform:none}
+  .piano #speech,.piano #captions,.listening #speech,.listening #captions{margin-right:0}
+  .piano .strip>.extras:has(.notes){flex:none;justify-content:flex-end}
+  .piano .notes{max-width:26vw}
+  .piano .notes button{min-width:0;flex-shrink:1}
+}
+@media (orientation:landscape) and (max-width:1090px), (orientation:landscape) and (max-height:560px) {
+  .piano .strip>.extras:not(:empty){position:absolute;left:auto;right:max(var(--inset),env(safe-area-inset-right));bottom:calc(100% + 9px);transform:none}
+  .piano .notes{max-width:46vw}
+  .piano .strip .notes button{width:5.4vw;max-width:48px}
+  .piano #words,.listening #words{top:21%;width:40%;right:max(var(--inset),env(safe-area-inset-right))}
+  .piano #speech,.piano #captions{padding:.32em .48em}
+  .piano #hud:has(.notes) + #words{bottom:auto}
+  .asking #words{width:38%}
+  .asking #speech{font-size:1.04rem}
+}
+@media (orientation:portrait) and (max-width:470px){
+  .tip{font-size:.8rem}
+}
+@media (max-width:379px){
+  .tip{display:none}
+}
+.high #hud button.pedal[aria-pressed=true],.high #hud button.symbol.engaged{color:#11091c;background:#ffedac;border-color:#fff4b8;box-shadow:inset 0 0 0 2px #7e561a}
+@media (orientation:portrait) and (max-width:520px) {
+  .tip{display:block;position:absolute;top:calc(100% + 7px);left:var(--inset);padding:2px 0;color:var(--ivory);font-weight:500}
+}
+.arriving #hud .strip:not(:focus-within){visibility:hidden;opacity:0;transition:none}
+
+/* The cassette, walking switch and surrounding night sky. */
+#matte{display:none;position:absolute;inset:0;pointer-events:none;cursor:default;z-index:-1;background-size:100% 100%;image-rendering:pixelated}
+.top button.symbol.walker:has(kbd,.tip){padding:0 .65rem}
+.tip{white-space:nowrap}
+@media (orientation:landscape) and (max-width:760px){
+  .top .tip{font-size:.76rem}
+  .top button.symbol.walker:has(kbd,.tip){padding:0 .4rem}
+}
+@media (orientation:landscape) and (max-width:615px) {
+  .top button.symbol.walker .tip{display:none}
+}
+@media (orientation:portrait){
+  #matte{display:block;transition:opacity .6s ease}
+  :is(.late,.asking,.quiet,.credits) #matte{opacity:.18}
+  .high #matte{opacity:.25}
+  #stage{box-shadow:0 8px 60px #0a081797,0 -5px 28px #e2754b1c;border-block-color:#f5bd7469}
+  .top{padding-top:max(var(--inset),env(safe-area-inset-top))}
+  .strip{bottom:max(min(6vw,32px),calc(env(safe-area-inset-bottom) + 8px))}
+  .opening .strip{bottom:max(14dvh,env(safe-area-inset-bottom))}
+  .opening .strip button.gold{background:#ffd589;color:#2c1322;letter-spacing:.01em}
+  .opening .strip button.gold:before{content:'';width:.78rem;height:.78rem;display:inline-block;border-radius:50%;background:#ae2e32;box-shadow:inset 0 0 0 2px #861b2a}
+}
+@media (orientation:portrait) and (min-height:741px) and (max-aspect-ratio:69/100){
+  #wordmark{width:min(65vw,32dvh);left:50%;top:auto;bottom:calc((var(--art-y) - 65px)*.5 + 100%);translate:-50% 50%}
+  .strip .notes{height:clamp(52px,8.2vh,72px)}
+}
+@media (orientation:portrait) and (max-width:520px) {
+  .top button.symbol.walker:has(kbd,.tip){padding:0 .46rem}
+  .top>div:first-child{gap:1rem}
+  .top button.symbol:has(.tip){position:relative}
+  .top button.symbol .tip{left:50%;transform:translateX(-50%)}
+  .top .tip span{display:none}
+  .top button.symbol.walker kbd{display:none}
+  .top .walker.engaged .tip{color:var(--brass)}
+}
+@media (orientation:portrait) and (max-height:648px) {
+  .top .tip{display:none}
+  .strip{bottom:max(10px,env(safe-area-inset-bottom))}
+}
+@media (max-height:509px) {
+  #matte{display:none}
+}
+/* The sounds in the sky travel across the middle of the picture. */
+@media (orientation:landscape) {
+  .late #words:has(#speech:empty){left:auto;right:max(var(--inset),env(safe-area-inset-right));top:0;bottom:auto;transform:none;width:min(44%,21rem)}
+  .late #speech:empty + #captions{margin:.22rem 0 0 auto;padding:.26em .6em}
+}
+/* Keep a short reminder on the pedal at the instruments and the water. */
+.strip button.pedal:has(small){padding-block:2px}
+.pedal small{display:block;font-size:.8em;line-height:1.1;opacity:.87}
+.high .pedal small{opacity:1}
+
+/* The paper label on the cassette. Keep every destination in reach
+   even in a short landscape with the keyboard tucked away. */
+dialog[open]:has(.stops){max-width:min(92vw,34rem);padding:1.3rem;gap:1rem}
+dialog .j-card{display:flex;align-items:center;gap:1rem;padding:.5rem .86rem;color:#4b2631;margin:0;border-radius:6px;font-size:1.88rem;font-style:italic;letter-spacing:-.035em;background:linear-gradient(#f9e4b7 0%,#eed19e 83%,#dc824a 83% 89%,#b54f46 89% 95%,#488181 95%);box-shadow:inset 0 2px #ffefca}
+.j-card span{margin:0 auto;flex-shrink:0;padding-bottom:.14em}
+.j-card::before,.j-card::after{content:'';display:block;width:1.25rem;aspect-ratio:1;flex-shrink:0;border-radius:50%;margin-bottom:.24rem;background:radial-gradient(circle,#24162a 0 42%,transparent 44%),repeating-conic-gradient(#dbc6a2 0deg 14deg,#24162a 15deg 60deg);box-shadow:0 0 0 2px #2d1b2b,0 0 0 4px #866149,0 0 0 5px #ecbd7b}
+.transport,.tape-tools{display:grid;grid-template-columns:2fr 1fr;gap:.54rem}
+.tape-tools{grid-template-columns:1.45fr .91fr 1.05fr}
+.tape-tools button{background:transparent;color:#f7d5ac;font-size:.94rem;padding-inline:.46em}
+dialog .stops{gap:.56rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+.stops button{justify-content:flex-start;gap:.88rem;padding:.58rem .85rem .58rem .6rem;min-height:3.55rem;min-width:0}
+.stops svg{width:56px;height:auto;aspect-ratio:28/18}
+.stops kbd{margin-left:auto;font-size:.8rem}
+.high dialog .j-card{color:#1e0f20;background:#fff6d5}
+@media(max-width:540px) {
+  dialog[open]:has(.stops){padding:1rem;gap:.82rem}
+  dialog .j-card{font-size:1.62rem;gap:.5rem}
+  .stops button{padding:.36em;gap:.5em;font-size:.94rem;min-height:3.4rem}
+  .stops svg{width:28px}
+  .stops kbd{display:none}
+  .tape-tools{grid-template-columns:1fr 1fr}
+  .tape-tools button:first-child{grid-column:span 2}
+  .transport{grid-template-columns:1.75fr 1fr}
+  .transport button{font-size:.93rem;padding:.5em}
+}
+@media(max-width:374px) {
+  dialog[open]:has(.stops){padding:.88rem;gap:.64rem}
+  dialog .stops{gap:.36rem}
+  .stops button{font-size:.85rem;gap:.42em;min-height:2.92rem}
+}
+@media(orientation:landscape) and (max-height:580px) {
+  dialog[open]:has(.stops){max-width:min(94vw,40rem);padding:.88rem 1rem;gap:.68rem}
+  dialog .stops{grid-template-columns:repeat(3,minmax(0,1fr));gap:.47rem}
+  .stops button{padding:.5rem;gap:.55rem;font-size:.95rem;min-height:3.2rem}
+  .stops svg{width:28px}
+  .stops kbd{display:none}
+  .j-card::before,.j-card::after{width:1rem}
+  dialog .j-card{padding:.28rem .78rem;font-size:1.5rem}
+  .transport button,.tape-tools button{padding-block:.4rem}
+}
+@media(orientation:landscape) and (max-height:349px) {
+  dialog[open]:has(.stops){gap:.45rem;padding:.7rem .86rem}
+  .stops button{min-height:44px;font-size:.9rem}
+  dialog .j-card{font-size:1.36rem}
+}
+/* Preserve a whole device pixel for the lamp, bird's eye and neon strokes. */
+@media(min-resolution:2dppx) and (min-width:375px) and (max-width:540px),
+       (min-resolution:2dppx) and (orientation:landscape) and (max-height:580px) and (min-width:541px){
+  .stops svg{width:42px}
+}
+@media(orientation:landscape) and (min-width:640px) and (min-height:350px){
+  .stops svg{width:56px}
+}
+
+/* The same little intervals appear on the cassette and in the sky. */
+#captions .phrase,.parts button .phrase{width:32px;height:16px;vertical-align:-.16em}
+#captions .phrase{margin-right:.5em}
+.parts button{justify-content:flex-start;text-align:left;font-size:.95rem}
+.parts .current{background-color:#452533;box-shadow:inset 0 0 0 1px #ffdda3}
+@media(max-width:445px) {
+  .parts button{font-size:.9rem;gap:.4rem;padding:.46rem .42rem}
+  .parts button .phrase{width:26px;height:13px}
+}
+/* Let Stay here share the screen with all six voices. The way out
+   shares a row with the title. Keep the original order on Tab. */
+@media (orientation:landscape) and (max-height:480px) and (min-width:20em){
+  dialog[open]:has(.parts){
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;
+    max-width:min(92vw,38rem,calc(96vw - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right))));
+    max-height:calc(100dvh - 10px);padding:clamp(9px,3.4dvh,1rem) min(1rem,3vw)
+  }
+  dialog:has(.parts) h2{margin:0;align-self:center;font-size:1.55rem}
+  dialog:has(.parts)>button{font-size:.96rem;line-height:1.11;padding:.16em .22em}
+  dialog .parts,dialog .parts+.bare{grid-column:1/-1}
+  dialog .parts{gap:6px 8px}
+  dialog .parts button{padding:.27em .47em}
+}
+@media (orientation:landscape) and (max-height:480px) and (max-height:19em) and (min-width:20em){
+  dialog .parts:has(>:nth-child(5)){display:flex;flex-wrap:wrap}
+  dialog .parts button{flex:1 0 28%;font-size:.9rem;gap:.35em;padding:.09em .29em;line-height:1.06}
+  dialog .parts .beckon{padding-right:.68em}
+  .parts button .phrase{width:24px;height:12px}
+}
+@media(orientation:portrait) and (max-width:374px){
+  .late .strip .extras{gap:.32rem}
+  .late .strip .extras button{padding-inline:.46rem}
+  .late #speech{padding:.15rem .45rem;font-size:1rem}
+  .late #captions{padding:.2em .5em}
+}
+.objects canvas{cursor:default}
+.objects canvas.over-object{cursor:pointer}
+.late canvas{cursor:grab}
+.late canvas.on-part{cursor:pointer}
+.late canvas:active{cursor:grabbing}
+
+/* Up to ten remembered gestures. Keep the last pair within reach on
+   a short screen and preserve the order used by the stick and Tab. */
+@media (orientation:landscape) and (max-height:480px) and (min-width:464px){
+  dialog[open]:has(.moments){
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    max-width:min(92vw,42rem,calc(96vw - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right))));
+    gap:.46rem;padding:.84rem .94rem;
+  }
+  dialog .moments{display:contents}
+  dialog:has(.moments) h2{grid-column:1/-1;margin:0 0 .2rem;font-size:1.5rem}
+  dialog:has(.moments) button{padding:.28em;font-size:.94rem;line-height:1.13}
+  dialog:has(.moments) .bare{grid-column-end:4}
+  dialog:has(.moments button:last-child:nth-child(3n)) .bare{grid-column:1/-1}
+}
+@media (orientation:portrait) and (max-width:395px){
+  dialog:has(.moments) button{padding:.47em .28em;font-size:.95rem;text-wrap:balance}
+}
+
+/* Put the actions within reach below the picture, even on a short phone. */
+dialog[open]:has(dl){grid-template-columns:repeat(2,minmax(0,1fr))}
+dialog:has(dl) :is(h2,p,dl){grid-column:1/-1}
+dialog:has(dl) dd{text-wrap:balance}
+@media(orientation:portrait) and (max-height:740px){
+  dialog[open]:has(dl){max-width:95vw;padding:.88rem;gap:.56rem}
+  dialog:has(dl) h2{font-size:1.55rem}
+  dialog:has(dl) p{margin:0;line-height:1.3}
+  dialog dl>div{padding:.4rem 0}
+  dialog dl{font-size:.95rem}
+  dialog dd{margin-left:.5em}
+}
+@media(orientation:landscape) and (max-height:max(610px,44em)) and (min-width:540px){
+  dialog[open]:has(dl){
+    max-width:min(96vw,51rem,calc(100vw - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right)) - 1rem));
+    padding:.75rem 1rem;gap:.55rem .82rem
+  }
+  dialog:has(dl) h2{margin:0;font-size:1.5rem}
+  dialog:has(dl) p{margin:0;line-height:1.25}
+  dialog:has(.assurance) h2{grid-column:1;text-align:left}
+  dialog:has(dl) p.assurance{grid-area:1/2;align-self:center;text-align:right}
+  dialog dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.46rem}
+  dialog dl>div{padding:.45rem 0;align-items:center;line-height:1.2}
+  dialog dt{gap:.3rem}
+  dialog dd{margin-left:.45rem}
+}
+@media(orientation:landscape) and (max-height:max(360px,24em)) and (min-width:540px){
+  dialog[open]:has(dl){padding:.55rem .82rem;gap:.42rem;max-height:calc(100dvh - .92rem)}
+  dialog:has(dl) h2{font-size:1.31rem}
+  dialog:has(dl) p{font-size:.93rem}
+  dialog dl{font-size:.91rem;column-gap:1.16rem}
+  dialog dl>div{padding:.31rem 0}
+}
+
+/* A reflection of the low keys, separate from the playable octave. */
+#low-keys{position:absolute;bottom:7%;right:3%;width:clamp(163px,31%,25rem);pointer-events:none}
+#low-keys svg{display:block;width:100%;height:auto;filter:drop-shadow(0 1px 5px #0008)}
+.high #low-keys .ivory{fill:#65527b}
+.high #low-keys [data-note] path:nth-child(2){fill:white}
+@media(orientation:portrait){
+  #low-keys{top:calc(50% + var(--art-y)/2 + 28.125vw + 1.2rem);left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(78%,20rem)}
+}
+
+/* Keep the magnifiers under the same thumbs at both ends of the view. */
+.late-dirs button.symbol.widen{width:auto;padding-inline:.72rem;gap:.42rem;color:var(--brass);border-color:#f6c282b8}
+.late-dirs button.widen span{font-size:.94rem;white-space:nowrap}
+.late-dirs button[aria-disabled]{opacity:.35;filter:none;cursor:default;transform:none}
+.high .late-dirs button[aria-disabled]{opacity:.54;border-style:dashed}
+@media (max-width:374px) and (orientation:portrait),(max-width:650px) and (orientation:landscape){
+  .late-dirs{gap:8px}
+  .late-dirs button.symbol.widen{padding-inline:.52rem;gap:.22rem}
+  .late-dirs button.widen span{font-size:.885rem}
+  .late-dirs button.widen svg{width:1.32rem;height:1.32rem}
+}
+
+/* Pedal light remains at the foot of each key after the key rises. */
+.notes button[data-ring]:not(:active,.lit,:hover){
+  box-shadow:inset 0 -4px 0 rgb(185 81 31 / calc(.22 + .78 * var(--heat))),
+    inset 0 -.52em .8em rgb(255 157 20 / var(--heat)),
+    inset 0 -.66em 1.6em rgb(255 179 39 / var(--heat))
+}
+.high #hud .notes button[data-ring]:not(:active,.lit){
+  box-shadow:inset 0 -5px 0 #97442b,inset 0 -.52em 0 #ffdc7e
+}
+.high #hud .notes button[data-ring]:not(:active,.lit)::before{color:inherit}
+@media (orientation:landscape) and (max-height:360px){
+  dialog:has(.recorder) p{margin-bottom:0;line-height:1.36}
+}
+
+/* Browser text preferences can crowd the action row before a phone
+   changes orientation. Give verbs room to wrap. Preserve the pedal. */
+.strip .actions{max-width:100%}
+.strip .actions .gold{flex-shrink:1;text-wrap:balance}
+@media (orientation:portrait) and (max-width:22em){
+  .opening .actions button{min-width:min(100%,12rem)}
+  .top .tip{display:none}
+  .top button.symbol svg,.strip button.dir svg{max-height:32px;max-width:32px}
+  .top>div:first-child{gap:10px}
+  .top button.symbol.cass,.top button.symbol.walker:has(.tip){padding-inline:6px}
+  .strip{gap:7px}
+  .strip .actions{gap:7px}
+  .strip button:not(.star-gesture){padding-inline:.48em;padding-block:min(.46em,9px);font-size:min(.975rem,6vw)}
+  .strip .dirs .symbol{padding:0;width:var(--hit)}
+  .strip .dirs .symbol.widen{padding-inline:.4em;width:auto;gap:.18em}
+  .late-dirs{gap:8px}
+  .late-dirs button.widen span{font-size:.92em}
+  .late-dirs button.widen svg{max-width:26px}
+  .strip .extras:not(:has(.notes)){max-width:100%}
+  #speech{font-size:min(1.12rem,6vw);padding:.25em .5em}
+  #captions{font-size:min(.92rem,5.5vw);padding:.22em .5em}
+  .credit-text{gap:min(.65rem,12px)}
+  .credit-text>img{margin-bottom:8px}
+  .credit-text div{flex-wrap:wrap;justify-content:center;margin-top:12px}
+}
+/* Allow routes to stack, including long place names in the cassette. */
+@media (max-width:19.5em){
+  dialog[open],dialog[open]:has(.stops){padding:.72rem}
+  dialog h2,dialog .j-card{font-size:min(1.52rem,9vw)}
+  .j-card::before,.j-card::after{width:min(1.1rem,5vw)}
+  dialog .j-card{gap:5px;padding:.38rem .55rem}
+  dialog .grid,.transport,.tape-tools,.pairs{grid-template-columns:1fr}
+  .tape-tools button:first-child{grid-column:1}
+  .stops button{padding:.36em;gap:.58em;min-height:2.65rem}
+  .adjust{grid-template-columns:1fr auto}
+  .adjust input{grid-column:1/-1;grid-row:2}
+  .check{overflow-wrap:anywhere}
+  dialog[open]:has(dl){grid-template-columns:1fr}
+  dialog dt,dialog dd{overflow-wrap:anywhere}
+}
+@media (orientation:portrait) and (min-width:521px) and (max-width:32em){
+  .top .tip span{display:none}
+}
+@media (orientation:portrait) and (min-width:521px) and (max-width:26em){
+  .top .tip{display:none}
+}
+@media (orientation:landscape){
+  /* Use the side margins on short screens when looking through glass. */
+  .strip:has(.step-back){left:min(0px,50% - 50vw);right:min(0px,50% - 50vw)}
+  .strip:has(.step-back) .extras{position:static;transform:none}
+}
+@media (orientation:landscape) and (max-width:48em){
+  .late .top{left:min(0px,50% - 50vw)}
+  .late #words:has(#speech:empty){right:calc(min(0px,50% - 50vw) + max(var(--inset),env(safe-area-inset-right)))}
+  .strip button{padding-inline:.41em}
+  .strip :is(button,.walkkey){font-size:min(.92rem,2.85vw)}
+  .strip button svg{max-height:calc(var(--hit) - 4px)}
+  .strip .dirs .symbol:not(.widen){padding-inline:0}
+  .strip button.widen span{font-size:.94em}
+  #speech{padding-block:.25em}
+  #captions{padding-block:.2em}
+}
+@media (orientation:landscape) and (max-width:38em){
+  .top .tip,.late .top kbd{display:none}
+  .asking #speech{font-size:min(1.04rem,9dvh)}
+}
+@media (orientation:portrait) and (max-width:16em){
+  .top kbd{display:none}
+  .strip .walkkey{font-size:min(.86rem,6vw)}
+}
+@media (orientation:landscape) and (min-width:920px) and (max-width:46em){
+  .strip:has(.step-back,.dots) :is(button,.walkkey){font-size:min(.92rem,2vw)}
+}
+@media (orientation:landscape) and (max-width:34em){
+  dialog .stops{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stops svg{width:28px}
+  .stops kbd{display:none}
+}
+/* Where the art, an unusually long cue and all three button rows
+   would compete, the cue moves a little higher. The art stays put. */
+@media (orientation:portrait) and (max-height:44em){
+  body:not(:is(.opening,.credits,.quiet)) #surface{
+    display:grid;grid-template-columns:100%;
+    grid-template-rows:minmax(0,calc(var(--art-y) + 56.25vw)) auto minmax(0,1fr) auto;
+  }
+  body:not(:is(.opening,.credits,.quiet)) #hud{display:contents}
+  body:not(:is(.opening,.credits,.quiet)) #hud .strip{
+    position:static;grid-area:4/1;margin-bottom:max(10px,env(safe-area-inset-bottom))
+  }
+  body:not(:is(.opening,.credits,.quiet)) #words{
+    position:static;grid-area:2/1;transform:none;margin:.45rem auto 8px
+  }
+}
+@media (orientation:landscape) and (min-aspect-ratio:2/1){
+  body:not(:is(.credits,.quiet)) .strip{left:min(0px,50% - 50vw);right:min(0px,50% - 50vw)}
+}
+@media (orientation:landscape) and (max-width:72em){
+  .strip :is(.actions,.extras)>button:not(.star-gesture){
+    padding-block:min(.49rem,max(3px,(var(--hit) - 1.32rem)/2))
+  }
+  .strip .actions button.pedal:has(small){padding-block:2px}
+  .strip button.symbol.dir{padding-block:0}
+  .late .strip .extras{left:50%;position:absolute;bottom:calc(100% + 9px);transform:translateX(-50%)}
+  .late #words:not(:has(#speech:empty)){bottom:calc(2 * max(var(--hit), 2.15rem) + 3vw + 12px)}
+}
+/* Keep the three memory controls between walking and playing. When
+   centered on the picture the last one can run into the pedal group. */
+@media (orientation:landscape) and (width>72em){
+  .late .strip .extras:has([data-cmd=traces]){
+    position:static;transform:none
+  }
+}
+/* Keep the speaker notice and the mechanical caption above the buttons
+   when a large text preference meets a low landscape window. */
+@media (orientation:landscape) and (max-height:16em){
+  .piano #words:has(#captions:not(:empty)){top:env(safe-area-inset-top)}
+  #speech{font-size:min(1rem,max(16px,7.2dvh))}
+  #captions{font-size:min(.9rem,max(14px,6.3dvh))}
+  .top button.symbol svg,.strip button.dir svg{max-height:32px;max-width:32px}
+  .top button.symbol.cass,.top button.symbol.walker:has(.tip){padding-inline:6px}
+}
+@media (orientation:landscape) and (max-height:12em){
+  .credit-text{gap:1.6dvh}
+  .credit-text>img{height:clamp(36px,12.5dvh,58px);margin-bottom:0}
+  .credit-text p{font-size:min(.96rem,4.2vw,7.2dvh)}
+  .credit-text div{margin-top:1.8dvh}
+}
+
+/* A forced palette can hide the spaces between the keys and make the
+   knocks look empty. Draw these controls in the system ink and
+   paper colors, including the states normally drawn with shadows. */
+@media (forced-colors:active) {
+  dialog,.credits .strip{background:Canvas}
+  .credit-text>img{
+    forced-color-adjust:none;background:#130e22;border-radius:3px;outline:6px solid #130e22
+  }
+  .credit-text p{color:CanvasText}
+  #hud .top,#hud .strip{opacity:1!important}
+  #hud .top button:not(.engaged){background:Canvas;color:CanvasText;border-color:CanvasText}
+  .late-dirs button[aria-disabled]{opacity:1!important;border-style:dashed;color:GrayText}
+  #hud .dots,#hud .notes,#hud button.star-gesture,
+  #hud button.engaged,#hud .pedal[aria-pressed=true],dialog button.current{
+    forced-color-adjust:none;box-shadow:none!important
+  }
+  #hud .dots{background:Canvas;outline:1px solid CanvasText}
+  .dots i{border-color:CanvasText}
+  .dots i.filled{background:CanvasText;box-shadow:none}
+  #hud .notes{background:CanvasText;outline-color:CanvasText}
+  #hud .notes button{color:CanvasText!important;background:Canvas!important;box-shadow:none!important}
+  #hud .notes button::before{color:inherit!important}
+  #hud .notes button:is(.aimed,:focus-visible){outline-color:currentColor!important}
+  #hud .notes button.aimed::after{background:currentColor!important}
+  #hud .notes button[data-ring]:not(.lit){box-shadow:inset 0 -4px currentColor!important}
+  #hud .notes button:is(.lit,:active),#hud .pedal[aria-pressed=true],
+  #hud button.engaged,dialog button.current{
+    color:Canvas!important;background:CanvasText!important;border-color:Canvas!important;
+    outline-color:CanvasText
+  }
+  #hud :is(button.engaged,.pedal[aria-pressed=true]) :is(svg,kbd,span){color:inherit;background:none}
+  #hud button.star-gesture{opacity:1;color:CanvasText!important;outline-color:CanvasText;
+    background:radial-gradient(circle,transparent 2px,Canvas 3px 11px,CanvasText 12px,transparent 14px)!important}
+  .phrase path[stroke]{stroke:currentColor}
+  .phrase path[fill]{fill:currentColor}
+}
+
+/* The floating host panel takes up the lower right of the viewport.
+   Keep a few pixels of air around it. The sky target stays on the art. */
+@media (orientation:portrait){
+  body.site:not(:is(.opening,.credits,.quiet)) #hud .strip{
+    bottom:max(62px,env(safe-area-inset-bottom))
+  }
+}
+@media (orientation:portrait) and (max-height:44em){
+  body.site:not(:is(.opening,.credits,.quiet)) #hud .strip{
+    margin-bottom:max(62px,env(safe-area-inset-bottom))
+  }
+}
+@media (orientation:landscape){
+  .site{
+    --clearance:max(0px,calc(66px - max(0px,50dvh - 28.125vw) - min(1.55vw,26px) - env(safe-area-inset-bottom)));
+  }
+  .site:not(:is(.credits,.quiet)) .strip,
+  .site:not(:is(.piano,.listening,.late,.credits,.quiet)) #words,
+  .site.late #words:has(#speech:not(:empty)){
+    translate:0 calc(-1 * var(--clearance))
+  }
+}
+
+/* In very short landscape windows the second row would cover the players.
+   Let the host take the end of the last row, with the keys just above it. */
+@media (orientation:landscape) and (min-aspect-ratio:3/2) and (max-height:560px) and (max-width:72em){
+  .site:not(:is(.credits,.quiet,.asking,.opening,.listening)) .strip{
+    left:min(0px,50% - 50vw);right:calc(min(0px,50% - 50vw) + 192px);
+    translate:none;padding-bottom:max(16px,1.55vw)
+  }
+  .site:is(.objects,.together):not(.asking) #words{translate:0 min(0px,1.55vw - 19px)}
+  .site.piano .strip>.extras:not(:empty){right:calc(max(var(--inset),env(safe-area-inset-right)) - 192px)}
+  body.site:is(.late,:has(.step-back)):not(.quiet) .strip{
+    right:min(0px,50% - 50vw);padding-bottom:66px
+  }
+  body.site:is(.late,:has(.step-back)):not(.quiet) .strip .extras{
+    position:absolute;left:max(var(--inset),env(safe-area-inset-left));right:192px;transform:none;bottom:10px
+  }
+  /* With larger system type, share the space left of the host toolbar. */
+  .site.late .strip .extras:has([data-cmd=traces]){gap:5px}
+  .site.late .strip .extras:has([data-cmd=traces]) button{
+    flex-shrink:1;text-wrap:balance;line-height:1.04;padding-block:.15em
+  }
+  .site.late .strip .extras:has([data-cmd=traces]) button.beckon{padding-inline:.61em}
+}
+@media (orientation:landscape) and (max-width:40em) and (max-height:560px) {
+  .site:not(.late) .strip :is(.back-btn,.gold) kbd,
+  .site.objects .start:has(.back-btn) .walkkey span{display:none}
+}
+@media (orientation:landscape) and (max-height:400px){
+  .site.credits .strip{padding-bottom:62px}
+  .site .credit-text{gap:1.25dvh}
+  .site .credit-text>img{height:14dvh;margin-bottom:1.6dvh}
+  .site .credit-text p{font-size:min(.96rem,4.2vw,7.4dvh)}
+  .site .credit-text div{margin-top:1.8dvh}
+}
+
+/* A pin of light like the porch lights seen through the glass. */
+button.beckon{
+  position:relative;color:#fff2c9;border-color:#ffce81;
+  background:linear-gradient(105deg,#59313b,#3b2538 75%,#473039);
+  box-shadow:inset 0 1px 0 #fff29f35,0 0 10px #fca44b19
+}
+.walkkey.farther{position:relative}
+.walkkey.farther kbd:first-child{border-color:var(--brass);color:var(--brass)}
+button.beckon::after,.walkkey.farther::after{
+  content:"";position:absolute;top:5px;right:6px;pointer-events:none;
+  width:9px;height:9px;background:#ffe498;
+  clip-path:polygon(50% 0%,64% 35%,100% 50%,64% 65%,50% 100%,36% 65%,0 50%,36% 35%)
+}
+button.beckon:hover{border-color:#fff6c9;background:#5d3741}
+.high button.beckon,.high .late-dirs button.widen.beckon{border-color:var(--brass);box-shadow:inset 0 0 0 2px var(--brass)}
+.high button.beckon::after{background:#ffde87}
+@media(forced-colors:active){
+  dialog button.beckon{border:3px double ButtonText}
+  button.beckon::after{background:ButtonText}
+}
+.transport .record-button{grid-column:1/-1}
+@media(orientation:landscape) and (min-width:31em){
+  .transport:has(.record-button){grid-template-columns:1.37fr .85fr 1.12fr}
+  .transport:has(.record-button) button{padding-inline:.4rem;gap:.38rem}
+  .transport .record-button{grid-column:auto}
+}
+@media(orientation:landscape) and (max-height:25em) and (min-width:31em){
+  .transport .record-button kbd{display:none}
+}
+@media(orientation:landscape) and (max-height:320px) and (min-width:31em){
+  dialog[open]:has(.stops){
+    gap:5px;max-height:calc(100dvh - 10px);padding:.41rem .8rem
+  }
+  dialog:has(.stops) .j-card{margin-bottom:0}
+  dialog .stops{row-gap:5px}
+  .transport button,.tape-tools button{padding-block:.24em}
+}
+/* Keep a clear focus ring for keys and controllers. Some browsers
+   request one even on a tap. Keep it inside the button in that case,
+   so the suggested stop is the first thing that catches the eye. */
+body:not(.high) dialog button.departure:focus{outline:2px solid #d7bfa9;outline-offset:2px}
+body.touch:not(.high) dialog button.departure:focus:not(:focus-visible){outline:none}
+body.touch:not(.high) dialog button.departure:focus-visible{outline-offset:-2px;outline-color:#beb0aa}
+
+/* Keep the upper rail clear while the sky first turns. The visitor
+   can always turn directly, hold a direction, or choose Look around. */
+body.following:not(.high,.resting) #hud .top:not(:hover,:focus-within){opacity:.32}
+body.following:not(.high,.resting) #hud .strip:not(:hover,:focus-within){opacity:.63}
+body.following:not(.high,.resting) #hud .strip:not(:hover,:focus-within) .start{opacity:.57}
+body.returning #hud .strip,body.returning #hud .top{animation:reappear 2.62s ease both}
+body.returning #hud .top{--to-opacity:.84}
+@keyframes reappear{0%,44%{opacity:.14}100%{opacity:var(--to-opacity,1)}}
+@media(orientation:landscape) and (max-width:650px) and (max-aspect-ratio:16/9){
+  /* The room above and below a letterboxed picture belongs to hands.
+     Keep the star anchored in the picture during the quiet wait. */
+  .late:not(.quiet,.asking,.credits) #hud .top{
+    top:calc(50% - 50dvh + env(safe-area-inset-top))
+  }
+  .late:not(.quiet,.asking,.credits) #hud .strip{
+    bottom:calc(50% - 50dvh + env(safe-area-inset-bottom))
+  }
+  .late:not(.quiet,.asking,.credits) #words:not(:has(#speech:empty)){
+    bottom:calc(50% - 50dvh + 2 * max(var(--hit), 2.15rem) + 3vw + 12px)
+  }
+}
+@media(orientation:landscape) and (max-width:530px){
+  /* Leave the left end of a thread visible even in a shallow window. */
+  .late #hud .top>div{gap:4px}
+  .late #hud .top button.symbol{width:clamp(30px,7.4vw,40px);min-width:0;padding-inline:0}
+  .late #hud .top button.symbol svg{max-width:22px}
+}
+@media(max-width:40em){
+  .strip button.beckon::after{width:7px;height:7px;right:3px;top:3px}
+}
+/* Clear the crouching child's hands and the two sets of ripples. */
+@media(orientation:landscape){
+  .together #words{
+    left:max(var(--inset),env(safe-area-inset-left));width:38%;transform:none;text-align:left
+  }
+  .together :is(#speech,#captions){margin-left:0}
+}
+@media(orientation:landscape) and (max-height:16em){
+  .together #words{margin-bottom:calc(env(safe-area-inset-bottom) + .48rem)}
+}
+
+/* One row for three sliders, then the switches in reading order.
+   Keep vertical scrolling for larger text preferences. */
+@media (orientation:landscape) and (min-width:32em) and (max-height:38em){
+  dialog[open]:has(.settings-heading){
+    max-width:min(96vw,43rem,100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);max-height:calc(100dvh - 14px);
+    grid-template-columns:repeat(3,minmax(0,1fr));gap:6px clamp(12px,2.6vw,22px);
+    padding:13px clamp(14px,2.45vw,22px)
+  }
+  .settings-heading{grid-column:1/-1}
+  .adjust{grid-template-columns:minmax(0,1fr) auto;gap:0 .3em}
+  .adjust input{grid-column:1/-1;grid-row:2;height:40px;min-width:0;margin:0}
+  .adjust:focus-within{outline:2px solid #fff3b7;outline-offset:3px;border-radius:3px}
+  dialog .adjust input:focus{outline:none}
+  .adjust,.check span{font-size:.96rem;line-height:1.25;text-wrap:balance}
+  dialog:has(.settings-heading) .pairs{display:contents}
+  dialog:has(.settings-heading) button:not(.close-settings){padding:.24em .46em}
+}
+@media (orientation:landscape) and (min-width:32em) and (max-height:302px){
+  dialog[open]:has(.settings-heading){max-height:calc(100dvh - 8px);padding-block:8px;row-gap:3px}
+  .adjust input{height:32px}
+}

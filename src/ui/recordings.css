@@ -1,0 +1,146 @@
+/* Read the top edge of a paper cassette label at playing distance.
+   Keep a two-line footprint even when the count goes to double digits. */
+.top .my-tape{
+  min-height:var(--hit);padding:3px .75em;color:var(--ivory);gap:.68em;
+  font-size:clamp(.9rem,1.04vw,1.17rem);background-color:#191326ed
+}
+.my-tape span{display:grid;text-align:left;gap:.12em;line-height:1.1;white-space:nowrap}
+.my-tape strong{font-weight:620}
+.my-tape small{
+  font-size:.9em;color:var(--brass);font-variant-numeric:tabular-nums;
+  display:flex;align-items:center;gap:.42em
+}
+.my-tape small::before{content:'';box-sizing:border-box;width:.58em;height:.58em}
+.my-tape[data-mode=rec] small::before{background:#ff916f;border-radius:50%;box-shadow:0 0 5px #ff94645c}
+.my-tape[data-mode=saved] small::before{background:currentColor}
+.my-tape[data-mode=play] small::before{
+  width:0;height:0;border-block:.35em solid transparent;border-left:.58em solid currentColor
+}
+.my-tape:is(:hover,:focus){background-color:#3a2239}
+.record-label{
+  display:flex;align-items:center;justify-content:space-between;gap:.8rem;min-width:0;
+  margin-top:.23rem;padding:.34rem .86rem;border-block:1px solid #efb97243;
+  color:var(--ash);background:#190d20a8;font-variant-numeric:tabular-nums
+}
+.record-label svg{width:55%;min-width:0;max-width:14rem;color:#62453f;flex-shrink:2}
+.record-label svg path{color:var(--brass)}
+.high .my-tape small,.high .record-label{color:white}
+@media (orientation:landscape) and (max-height:30em){
+  dialog[open]:has(.record-label){gap:.4rem}
+  .record-label{padding-block:.15rem;margin:0}
+}
+@media (max-width:30em),(orientation:landscape) and (max-height:21em){
+  .top:has(.my-tape) kbd{display:none}
+  .top:has(.my-tape){gap:6px}
+  .top:has(.my-tape)>div{gap:5px}
+  .top .my-tape{padding-inline:.53em;font-size:min(.93rem,4.25vw)}
+}
+@media (max-width:23em){
+  .top:has(.my-tape) button.symbol{padding-inline:0;min-width:44px}
+  .record-label{padding-inline:.38rem;gap:.5rem;line-height:1.2}
+  .record-label svg{width:52%}
+}
+@media (forced-colors:active){
+  .my-tape small,.my-tape[data-mode=play] small::before{color:ButtonText}
+  .my-tape[data-mode=play] small::before{border-block-color:transparent;border-left-color:currentColor}
+  .my-tape:not([data-mode=play]) small::before{background:ButtonText}
+  .record-label svg{fill:CanvasText}
+}
+.track{display:grid;min-width:0;gap:.5rem}
+/* The new and original strips play independently. Give the diagrams
+   equal width so the rests can be compared without sound. */
+.comparison{display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:.72rem}
+.comparison button{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:.34em;padding:.65rem .45rem}
+.comparison .record-label{display:grid;justify-items:center;justify-content:stretch;padding:.2em .16em;gap:.12em;
+  margin:0;font-size:.92em;line-height:1.14;grid-template-columns:minmax(0,1fr)}
+.comparison .record-label svg{width:100%;max-width:13em;height:1.4em}
+@media(max-width:22em){
+  .comparison{grid-template-columns:1fr}
+  .comparison button{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);padding:.3rem;gap:.42rem}
+}
+@media(orientation:portrait) and (max-width:16em){
+  dialog[open]:has(.comparison){
+    max-height:calc(100dvh - 12px);max-width:96vw;padding:.44rem;gap:.36rem
+  }
+  dialog:has(.comparison) button{padding:.32rem .23rem;line-height:1.15}
+  dialog:has(.comparison) .j-card{font-size:1.27rem;gap:.32rem;padding:.24rem .28rem}
+  .comparison{gap:.36rem}
+}
+@media(orientation:portrait) and (max-width:13em) and (max-height:21em){
+  dialog[open]:has(.comparison){padding:.28rem;gap:.26rem}
+  dialog:has(.comparison) .j-card{font-size:1.07rem;padding:.14rem .28rem}
+  dialog:has(.comparison) button{padding:.13rem .14rem;line-height:1.1}
+  .comparison{gap:.26rem}
+}
+@media (orientation:landscape) and (min-width:30em) and (max-height:32em){
+  dialog[open]:has(.track-intro){
+    grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;
+    width:min(95vw,41rem);max-width:95vw;max-height:calc(100dvh - 12px);
+    padding:.5rem 1rem;gap:.4rem .73rem
+  }
+  .track-intro{margin:0;line-height:1.21}
+  p+.track-intro{grid-column:1/-1}
+  dialog:has(>p+.track-intro) .bare:last-child{grid-column:auto}
+  dialog:has(>p+.track-intro):has(>.track) .bare:last-child:nth-child(even),
+  dialog:has(>p+.track-intro):has(>.record-label) .bare:last-child:nth-child(odd){grid-column:1/-1}
+  dialog:has(.track-intro) .j-card{margin:0;padding:.24rem .6rem;font-size:1.42rem}
+  dialog:has(.track-intro) :is(.record-label,.track:only-of-type,.assurance),
+  dialog:has(>.record-label) .bare:nth-child(even),
+  dialog:has(>.track) .bare:nth-child(odd){grid-column:1/-1}
+  dialog:has(.track-intro) button{padding:.29rem .28rem;min-height:44px}
+  .track{gap:.35rem}
+  .track .record-label{padding-inline:.42rem}
+  .track .record-label svg{width:46%}
+  .track:not(:only-of-type) .grid{grid-template-columns:1fr}
+}
+@media (orientation:landscape) and (min-width:16em) and (max-height:32em){
+  dialog[open]:has(.comparison){
+    grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;
+    width:min(95vw,41rem);max-width:95vw;max-height:calc(100dvh - 12px);
+    padding:.4rem .65rem;gap:.34rem .64rem
+  }
+  dialog:has(.comparison) .j-card{margin:0;padding:.22rem .5rem;font-size:1.36rem}
+  dialog:has(.comparison) button{padding:.24rem .2rem;line-height:1.13}
+  dialog:has(h2+.comparison) .j-card,
+  dialog:has(h2+.comparison) .bare:nth-child(odd),
+  dialog:has(>p+.comparison) .bare:last-child:nth-child(even){grid-column:1/-1}
+  .comparison{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .comparison .record-label{padding:0;grid-template-columns:auto minmax(0,1fr);gap:.54em}
+  .comparison button{grid-template-columns:minmax(0,1fr);gap:.24em}
+}
+@media (orientation:landscape) and (min-width:16em) and (max-height:12em){
+  dialog[open]:has(.comparison){padding:5px .38rem;gap:7px .42rem}
+  dialog:has(.comparison) .j-card{font-size:1.1rem;padding:.12rem .28rem}
+  dialog:has(.comparison) button{padding:.12rem .14rem;line-height:1.1}
+  .comparison{gap:.42rem}
+  .comparison button{gap:.12em}
+  .comparison .record-label{gap:.32em}
+}
+@media (orientation:landscape) and (max-height:16em){
+  .piano .top:has(.my-tape){left:min(0px,50% - 50vw)}
+  .piano #hud:has(.my-tape) + #words{right:calc(min(0px,50% - 50vw) + max(var(--inset),env(safe-area-inset-right)))}
+  .piano .top .my-tape{font-size:min(.92rem,6.8dvh)}
+}
+
+/* Two visits get two paper inlays, marked with the visitor's own pauses. */
+dialog .sleeve{
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:1.05em;
+  text-align:left;padding:.75em 1em;align-items:center
+}
+.sleeve>span:first-child{line-height:1.32;color:var(--brass)}
+.sleeve small{display:block;color:var(--ash);font-weight:460;font-size:.94em}
+.sleeve .bars{display:grid;gap:0;padding:.1em .35em;border-block:1px solid #f6cb8033;background:#160d2168}
+.sleeve svg{width:100%;color:var(--ash);max-height:1.7em}
+@media(max-width:24em){
+  dialog .sleeve{grid-template-columns:1fr;gap:.26em;padding:.6em .95em}
+  .sleeve svg{max-height:1.2em}
+}
+@media(max-height:22em){
+  dialog[open]:has(.sleeve){padding-block:.64rem;gap:.44rem}
+  dialog .sleeve{padding:.33em .85em;font-size:.94rem}
+  dialog .sleeve .bars{padding-block:0}
+  .sleeve svg{max-height:1.25em}
+}
+@media(forced-colors:active){
+  .sleeve svg{fill:ButtonText}
+}

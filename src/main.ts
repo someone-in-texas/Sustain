@@ -1,0 +1,351 @@
+import './ui/style.css'
+import './ui/recordings.css'
+import { createAudio } from './audio'
+import { Game } from './game/game'
+import { fresh } from './game/state'
+import type { Action, Destination } from './game/state'
+import { Book, SAVE } from './game/storage'
+import { threads } from './game/timeline'
+import { checkDeparture } from './game/outings'
+import { atTape, canKeep } from './game/tape'
+import { Renderer } from './view/render'
+import { warmTime } from './view/time'
+import { menu } from './ui/menu'
+import type { Device, Page } from './ui/menu'
+import { Surface } from './ui/surface'
+import { describePicture } from './ui/descriptions'
+import { gameEvent, Input } from './ui/input'
+import { portraitMatte } from './ui/matte'
+const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
+
+export class Application {
+  readonly book=new Book()
+  game:Game
+  readonly renderer:Renderer
+  readonly dialog=document.querySelector<HTMLDialogElement>('#menu')!
+  readonly surface=new Surface()
+  readonly input:Input
+  device:Device=matchMedia('(pointer:coarse)').matches?'touch':'keyboard'
+  started=false
+  restored=false
+  // When the first cassette is playing, put the latest one aside.
+  // Only the current walk can replace the bookmark, even on pagehide.
+  private latest?:Game
+  private warmed=false
+  private sound=createAudio()
+  private now=0
+  private menuPage?:Page
+  private lastSave=-1
+  private lastTime=-1
+  private idlePhase=0
+  private lastPaint=0
+  private blockedAt?:number
+  constructor(){
+    // Leave room for the floating Sites toolbar before the first paint.
+    if(location.hostname.endsWith('.chatgpt.site'))document.body.classList.add('site')
+    portraitMatte(document.querySelector('#game')!)
+    const previous=this.book.readStory()
+    this.restored=!!previous
+    this.game=new Game(previous??fresh(newSeed()),this.book.settings(matchMedia('(prefers-reduced-motion:reduce)').matches))
+    this.renderer=new Renderer(document.querySelector('#picture')!,true)
+    // Polling a controller doesn't always grant browser audio permission.
+    // Retry within the real input event. Never request an audio device
+    // merely for focus, opening settings or passing a pointer over the art.
+    const retry=(e:Event)=>{
+      if(e.isTrusted && this.started && !this.dialog.open && !this.game.settings.mute && this.sound.blocked() && gameEvent(e)) {
+        void this.sound.unlock()
+      }
+    }
+    for(const kind of ['keydown','pointerdown','pointerup','click'])document.addEventListener(kind,retry,true)
+    this.input=new Input(this)
+    this.dialog.addEventListener('cancel',event=>{event.preventDefault();this.run('dismiss')})
+    // A touch that opens the dialog can send a delayed click to a different
+    // control under the finger. Accept only contacts begun in the open menu.
+    let menuContact=false
+    document.addEventListener('pointerdown',()=>{menuContact=this.dialog.open},true)
+    this.dialog.addEventListener('click',event=>{
+      if(!menuContact && event.detail!==0){
+        event.stopImmediatePropagation()
+        event.preventDefault()
+      }
+    },true)
+    this.dialog.addEventListener('click',event=>{
+      if(event.target!==this.dialog)return
+      const r=this.dialog.getBoundingClientRect()
+      if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)this.run('dismiss')
+    })
+    this.dialog.addEventListener('input',event=>{
+      const el=event.target as HTMLInputElement
+      const key=el.dataset.setting
+      if(!key||!(key in this.game.settings))return
+      Object.assign(this.game.settings,{[key]:el.type==='checkbox'?el.checked:el.valueAsNumber})
+      if(el.type==='range')el.parentElement!.querySelector('output')!.textContent=Math.round(el.valueAsNumber*100)+'%'
+      this.book.preferences(this.game.settings)
+      this.draw()
+    })
+    const hide=()=>{
+      if(this.started && !this.dialog.open && this.game.s.mode!=='credits')this.open('resume')
+      if(this.started)this.save()
+    }
+    const checkTab=()=>{
+      if(document.hidden||this.menuPage==='elsewhere'||!this.book.changed())return
+      // A tab waiting at Continue can simply show the latest frame.
+      // If someone was playing, offer to keep their own walk as well.
+      if(!this.started&&!this.dialog.open)this.follow(false)
+      else this.open('elsewhere')
+    }
+    document.addEventListener('visibilitychange',()=>document.hidden?hide():checkTab())
+    window.addEventListener('storage',event=>{if(event.key===SAVE)checkTab()})
+    window.addEventListener('pageshow',checkTab)
+    window.addEventListener('focus',checkTab)
+    window.addEventListener('pagehide',hide)
+    window.addEventListener('blur',hide)
+    window.addEventListener('resize',()=>{this.draw()})
+    this.draw()
+    document.getElementById('dawn')?.remove()
+    this.now=performance.now()
+    requestAnimationFrame(this.loop)
+  }
+  start(){
+    if(this.dialog.open)return
+    if(!this.started){
+      this.started=true
+      this.now=performance.now()
+      this.sound.update(this.game.sound)
+      void this.sound.unlock()
+    }
+  }
+  private open(page:Page){
+    if(!this.dialog.open) {
+      this.input.reset(true)
+      this.sound.pause()
+      if(this.started&&page!=='elsewhere'&&!this.save())page='elsewhere'
+    }
+    this.menuPage=page
+    this.dialog.innerHTML=menu(page,this.game,this.device,this.book.available,this.book.readStory(true),this.started,this.restored,this.latest?.s)
+    if(page==='pause') {
+      // A request for a still picture. Leave live announcements for the
+      // player’s actions and the words at the foot of the screen.
+      const picture=document.createElement('p')
+      picture.id='paused-scene'
+      picture.hidden=true
+      picture.textContent=describePicture(this.game.s,this.game.resonance,!!this.game.preview,this.game.look)
+      this.dialog.append(picture)
+      this.dialog.setAttribute('aria-describedby',picture.id)
+    } else this.dialog.removeAttribute('aria-describedby')
+    if(!this.dialog.open)this.dialog.showModal()
+    this.dialog.scrollTop=0
+    this.dialog.querySelector<HTMLElement>('button:not(.close-settings),input')?.focus({preventScroll:true})
+  }
+  private close() {
+    this.dialog.close()
+    this.menuPage=undefined
+    this.game.dismissChoice()
+    this.input.reset(true)
+    this.renderer.canvas.focus({preventScroll:true})
+    this.now=performance.now()
+    if(this.started)this.sound.resume()
+    this.flush()
+    this.draw()
+  }
+  private save(){
+    this.lastSave=this.game.checkpoint
+    this.lastTime=this.game.s.t
+    return !!this.latest||this.book.save(this.game.s)
+  }
+  private follow(play:boolean){
+    const walk=this.book.readStory()
+    if(!walk){this.close();return}
+    this.latest=undefined
+    this.load(new Game(walk,this.book.settings(this.game.settings.reduced)),play)
+  }
+  private load(game:Game,play=true){
+    this.sound.dispose()
+    this.sound=createAudio()
+    this.game=game
+    this.restored=!play
+    this.started=false
+    this.lastSave=-1
+    if(this.dialog.open)this.close()
+    else this.draw()
+    if(!play)return
+    this.start()
+    this.flush()
+    this.draw()
+  }
+  private refresh() {
+    // Device construction can occupy the first touch for a few hundred
+    // milliseconds. Only count time actually waiting for permission.
+    const t=performance.now()/1000
+    if(this.started&&!this.game.settings.mute&&!this.dialog.open&&this.sound.blocked())this.blockedAt??=t
+    else this.blockedAt=undefined
+    const delayed=this.blockedAt===undefined?0:Math.max(0,t-this.blockedAt-.33)
+    this.game.refreshHint(this.device)
+    this.surface.paint(this.game,this.device,this.started,this.restored,delayed,this.input.padNote)
+  }
+  private draw(){
+    this.renderer.draw(this.game)
+    this.refresh()
+  }
+  run(cmd:string) {
+    const g=this.game
+    this.surface.wake()
+    if(this.menuPage==='elsewhere'){
+      if(cmd==='temporary'){this.book.stayHere();this.close()}
+      else if(cmd==='follow'||cmd==='dismiss')this.follow(cmd==='follow')
+      return
+    }
+    if(g.titleQuiet&&!this.dialog.open&&(cmd==='pedal'||cmd==='cassette'||cmd.startsWith('key/')))
+      this.surface.tryKeys()
+    if(cmd==='dismiss'||cmd==='closeSettings'){this.close();return}
+    const s=g.s
+    if(s.mode==='credits'&&this.started&&(cmd==='act'||cmd==='again')){
+      const first=this.book.readStory(true)
+      if(first?.mode==='credits'&&first.seed!==(this.latest??g).s.seed){
+        this.open('replay')
+        return
+      }
+    }
+    if(cmd==='credits'&&this.latest&&this.menuPage==='pause'){
+      const current=this.latest
+      this.latest=undefined
+      this.load(current)
+      return
+    }
+    if(this.menuPage==='replay'&&s.mode==='credits'&&(cmd==='original'||cmd==='recent')){
+      const first=cmd==='original'?this.book.readStory(true):null
+      if(cmd==='original'&&first?.mode!=='credits'){this.close();return}
+      const current=this.latest??g
+      this.latest=first?current:undefined
+      const visit=first?new Game(first,g.settings):current
+      visit.action('again')
+      this.load(visit)
+      return
+    }
+    if(cmd==='leave'){
+      if(this.menuPage!=='leave'||!checkDeparture(s))return
+      cmd='next'
+    }else if(cmd==='next'&&this.menuPage!=='bench'&&checkDeparture(s)){
+      this.open('leave')
+      return
+    }else if(cmd==='linger'){
+      if(this.menuPage!=='bench'&&this.menuPage!=='leave')return
+      this.close()
+      g.linger()
+      this.flush()
+      this.draw()
+      return
+    }
+    if(cmd==='take'||s.retaking&&(
+      ['back','home','auto','cassette','next'].includes(cmd)||
+      s.retaking==='knock'&&canKeep(s)&&(cmd==='act'||cmd==='assist'||cmd.startsWith('key/'))
+    )){
+      if(!atTape(s)||!this.started)return
+      if(this.menuPage==='take'){this.close();return}
+      if(g.autoPattern)return
+      if(g.preview){
+        g.stopPreview()
+        this.sound.update(g.sound)
+      }
+      this.open('take')
+      return
+    }
+    if(this.menuPage==='take'&&atTape(s)){
+      if(cmd==='retake/play'||cmd==='retake/knock')g.retake(cmd==='retake/play'?'play':'knock')
+      else if(cmd==='hear/play'||cmd==='hear/knock')g.playTape(cmd==='hear/play'?'play':'knock')
+      else if(cmd==='compare'&&s.retaking)g.playTape(s.retaking,true)
+      else if(cmd==='keep')g.keepTake()
+      else if(cmd==='discard')g.retake('')
+      else if(cmd==='finishPhrase')g.finishPhrase()
+      else return
+      this.close()
+      return
+    }
+    if(['cassette','pause','settings','controls','confirm','traces'].includes(cmd)){
+      if(cmd==='cassette'&&(g.busy||g.titleQuiet))return
+      if(cmd==='pause'&&this.dialog.open)this.close()
+      else this.open(cmd as Page)
+      return
+    }
+    if(cmd==='reset'){
+      if(this.menuPage!=='confirm')return
+      this.latest=undefined
+      this.load(new Game(fresh(newSeed()),g.settings))
+      return
+    }
+    if(this.dialog.open)this.close()
+    if(cmd==='begin'){this.start();this.flush();this.draw();return}
+    if(cmd==='enableSound'){
+      // A tap can already have unlocked the device on pointerdown.
+      if(this.sound.blocked())void this.sound.unlock()
+    } else if(cmd==='hint')g.showHint(this.device)
+    else if(cmd==='mute'){
+      g.settings.mute=!g.settings.mute
+      this.book.preferences(g.settings)
+      if(this.started&&!g.settings.mute)void this.sound.unlock()
+    } else if(cmd.startsWith('go/')) {
+      g.visit(cmd.slice(3) as Destination)
+    } else if(cmd.startsWith('key/')){
+      g.key(Number(cmd.slice(4)))
+    } else if(cmd.startsWith('trace/')){
+      const item=threads(g.s.history)[Number(cmd.slice(6))]
+      if(item)g.follow(item.mark)
+    } else if(cmd.startsWith('voice/')){
+      g.listen(Number(cmd.slice(6)))
+    } else if(cmd==='turnForward')g.action('act')
+    else if(cmd==='pedal' && this.game.pedal && !this.game.settings.toggle) {
+      // A paused pedal is latched until the player deliberately lifts it.
+      g.action('lift')
+    } else g.action(cmd as Action)
+    this.flush()
+    this.refresh()
+  }
+  flush() {
+    this.input.boundary()
+    if(this.started && !this.dialog.open){
+      this.sound.update(this.game.sound)
+      for(const cue of this.game.drain())this.sound.cue(cue)
+      if(this.game.checkpoint!==this.lastSave||this.game.s.t-this.lastTime>=5){
+        if(!this.save()){this.open('elsewhere');return}
+      }
+      if(this.game.shouldConfirm)this.open('bench')
+    }
+  }
+  sync(now:number) {
+    if(now<=this.now)return
+    const seconds=(now-this.now)/1000
+    this.now=now
+    if(!this.started||this.dialog.open||document.hidden)return
+    // A suspended device must not fast-forward while its tab wakes up.
+    if(seconds>1.25) {
+      this.open('resume')
+      return
+    }
+    this.game.advance(seconds,this.input.axes)
+    this.flush()
+  }
+  private loop=()=>{
+    this.input.poll()
+    const now=performance.now()
+    if(!this.dialog.open && !document.hidden){
+      if(!this.started && !this.restored){
+        this.idlePhase+=Math.min((now-this.now)/1000,.06)
+        // Let the valley breathe before input without recording an invented wait.
+        this.game.s.t=this.idlePhase
+      }
+      this.sync(now)
+      if(now-this.lastPaint>1000/75) {
+        // Continue keeps the loaded frame exactly still. A controller
+        // change can update its prompts without painting the sky again.
+        if(this.restored&&!this.started)this.refresh()
+        else this.draw()
+        this.lastPaint=now
+      }
+      // A bookmark can resume beyond the evening that usually gives us
+      // time to paint the sky. Start on the Continue screen in that case.
+      if(!this.warmed && this.game.s.part>=3)this.warmed=warmTime(!this.started?7:this.restored?3:1.4)
+    }
+    requestAnimationFrame(this.loop)
+  }
+}
+new Application()

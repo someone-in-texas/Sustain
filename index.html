@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100e20">
+  <meta name="description" content="The train is running late. There’s a piano on the platform.">
+  <title>Sustain</title>
+  <link rel="icon" type="image/svg+xml" href="./flower.svg">
+  <link rel="preload" href="./title.svg" as="image">
+  <style>
+    html { background:#100e20; color:#fff2cc }
+    #dawn { position:fixed; inset:0; display:grid; place-content:center; justify-items:center; gap:18px;
+      background:radial-gradient(ellipse at 50% 55%,#24172f,transparent 59%); font:16px system-ui,sans-serif }
+    #dawn img { width:48px; height:48px; image-rendering:pixelated }
+    #dawn + #game { visibility:hidden }
+    #dawn + #game #wordmark { animation:none }
+    #dawn a { position:absolute; top:65%; color:inherit; padding:16px; animation:retry 0s 12s both }
+    @keyframes retry { from { visibility:hidden } to { visibility:visible } }
+    @media(prefers-reduced-motion:no-preference) {
+      #dawn img { animation:lamplight 1.7s ease-in-out infinite alternate }
+      @keyframes lamplight { from { opacity:.54 } to { opacity:1; filter:drop-shadow(0 0 15px #ff935555) } }
+    }
+  </style>
+</head>
+<body>
+  <div id="dawn">
+    <img src="./flower.svg" alt="Loading Sustain" width="48" height="48">
+    <noscript>Turn on JavaScript to play Sustain.</noscript>
+    <a href="./">Reload Sustain</a>
+  </div>
+  <main id="game" aria-label="Sustain">
+    <div id="stage">
+      <canvas id="picture" role="img" width="640" height="360" tabindex="0" aria-describedby="scene-help" aria-label="Mountain station, summer 1997. Press E to start or use the arrow keys to walk."></canvas>
+      <span hidden id="scene-help">Pause to hear a description of the picture with a screen reader.</span>
+      <img id="wordmark" src="./title.svg" alt="" draggable="false">
+    </div>
+    <div id="surface"></div>
+    <div id="readout" class="sr" aria-live="polite" aria-atomic="true"></div>
+    <div id="sounds" class="sr" aria-live="polite"></div>
+    <dialog id="menu" aria-labelledby="heading"></dialog>
+  </main>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
