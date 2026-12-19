@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cartridge schema="1" id="games.sustain">
+  <title>Sustain</title>
+  <developer>someone-in-texas</developer>
+  <version>1.1.0</version>
+  <updated>2026-12-19</updated>
+  <repository>https://github.com/someone-in-texas/Sustain</repository>
+  <genre>Musical adventure</genre>
+  <players min="1" max="1"/>
+  <description>Bellweather, Colorado. Summer of 1997. Your train is running late. Someone’s left a tape recorder on the station piano.</description>
+  <controls>Press A to start the tape, then tap A five times on the wood. Hold a shoulder button to sustain. B gets you up from the bench. Walk with the left stick or D-pad. X opens the cassette. Press Menu or + for settings.</controls>
+  <runtime type="web" root="TeleOS/play" entry="index.html" viewportWidth="1280" network="offline" suspension="managed"/>
+  <input gamepads="standard"/>
+  <developerLog src="log.html"/>
+  <icon src="TeleOS/cover.png"/>
+</cartridge>

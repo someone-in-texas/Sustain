@@ -89,3 +89,9 @@ The game draws its pixel art on a 640 × 360 canvas. The score responds to your 
 Made with GPT-6.3 Astra. The walkthrough voice, a bowed harmonic in the score and several sound effects were made with ElevenLabs. The instrument recordings include material from Versilian Studios.
 
 See [credits and third-party notices](public/credits.txt). The recordings are included for use in the game and films. This release grants no general license to reuse the original work.
+
+## TeleOS compatibility
+
+TeleOS is optional. [Play Sustain directly in your browser on ChatGPT Sites](https://sustain.q32.chatgpt.site) without signing in, or [set up the offline cartridge](TeleOS/README.md).
+
+<img src="TeleOS/home.png" width="420" alt="Sustain selected on the TeleOS Home menu, with the girl at the station piano on its cover.">

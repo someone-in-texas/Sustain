@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sustain · Notes from the platform</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:dark;color:#fff1d1;background:#121024;font:clamp(17px,1.55vw,32px)/1.46 Avenir,"Avenir Next",system-ui,sans-serif}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 89% -20%,#783c49 0,transparent 55%),radial-gradient(ellipse at 0 92%,#30203f,transparent 62%)}
+main{max-width:50rem;margin:auto;padding:clamp(1.2rem,3.7vw,3rem)}
+header,footer{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+header{justify-content:space-between;padding-bottom:.9rem;border-bottom:1px solid #e1a57566}
+img{width:8rem;max-width:53%}
+time,b{color:#ffd195}
+time{font-size:.88em;letter-spacing:.04em}
+h1{font:normal clamp(2rem,3.9vw,3rem)/1.1 Georgia,serif;letter-spacing:-.018em;margin:.6em 0 .32em}
+p{max-width:41em;margin:.7em 0}
+a,button{font:inherit;font-weight:600;border:0;border-radius:.3rem;text-decoration:none;cursor:pointer}
+a{display:inline-block;background:#ffda94;color:#2b1122;padding:.52em 1.1em}
+button{display:flex;gap:1em;align-items:center;padding:.55rem .9rem;width:min(37rem,100%);border:1px solid #eca55d9e;background:#170e24;color:#ffd195;margin:1.1rem 0}
+button span{min-width:6.2em;text-align:left}
+button svg{min-width:0;max-height:2.2rem;flex:1}
+circle{fill:#f1b664;stroke:#39182e;stroke-width:1}
+circle.lit{fill:#fffde1;filter:drop-shadow(0 0 4px #ffa845)}
+a:hover,a:focus-visible{background:#fff1d1}
+button:hover,button:focus-visible{background:#321b31}
+:is(a,button):focus-visible{outline:3px solid #ffce85;outline-offset:4px}
+footer{margin:1rem 0 0}
+small{color:#dfc3ba}
+@media(max-width:560px){header{gap:.55rem}button{gap:.35em}footer{gap:.6em}}
+</style>
+<main>
+<header><img src="./title.svg" alt="Sustain"><time datetime="2026-12-19">19 December 2026 · v1.1.0</time></header>
+<h1>Five knocks on the piano</h1>
+<p>Choose <b>Tap for me</b> and you’ll hear two knocks, a pause, then three more.</p>
+<button type="button" aria-describedby="demo">
+<span>▶&ensp;Listen</span>
+<svg aria-hidden="true" viewBox="0 0 296 28">
+<path d="M2 14H294" stroke="#8f5f56"/>
+<circle cx="9" cy="14" r="5"/><circle cx="59" cy="14" r="5"/><circle cx="183" cy="14" r="5"/><circle cx="227" cy="14" r="5"/><circle cx="287" cy="14" r="5"/>
+</svg>
+</button>
+<p id="demo" role="status" hidden></p>
+<p>I gave the recorder switch a little click under your thumb. The hollow knock on the wood gets a heavier thump. I left the footsteps alone. It’s a long walk to the observatory.</p>
+<p>Try a rhythm of your own. Press <b>X</b> at the first piano and choose <b>My tape</b> to feel it again. You can turn off <b>Controller rumble</b> in Settings.</p>
+<footer><a href="./index.html">Go to the platform</a><small>One player · Saved on this console</small></footer>
+</main>
+<script>
+const button=document.querySelector('button'), caption=button.querySelector('span')
+const dots=Array.from(button.querySelectorAll('circle'))
+let context, run=0, playing=false, paint
+function stop(){
+  run++
+  playing=false
+  cancelAnimationFrame(paint)
+  for(const dot of dots)dot.classList.remove('lit')
+  caption.textContent='▶ Listen'
+  if(context)context.close().catch(()=>{})
+  context=undefined
+}
+button.onclick=async()=>{
+  if(playing){stop();return}
+  const take=++run
+  const status=document.querySelector('#demo')
+  status.hidden=true
+  playing=true
+  caption.textContent='■ Stop'
+  try{
+    const ctx=context=new AudioContext()
+    await ctx.resume()
+    const r=await fetch('./audio/field/knock.wav')
+    const sample=await ctx.decodeAudioData(await r.arrayBuffer())
+    if(take!==run)return
+    const start=ctx.currentTime+.06
+    const gain=ctx.createGain()
+    gain.gain.value=.54
+    gain.connect(ctx.destination)
+    const times=dots.map(dot=>(Number(dot.getAttribute('cx'))-9)/200)
+    for(const [i,t] of times.entries()){
+      const sound=ctx.createBufferSource()
+      sound.buffer=sample
+      sound.connect(gain)
+      sound.start(start+t)
+      if(i===times.length-1)sound.onended=()=>{if(run===take)stop()}
+    }
+    const light=()=>{
+      if(take!==run)return
+      const t=ctx.currentTime-start
+      if(t>times.at(-1)+sample.duration){stop();return}
+      dots.forEach((dot,i)=>dot.classList.toggle('lit',t>=times[i]&&t<times[i]+.17))
+      paint=requestAnimationFrame(light)
+    }
+    light()
+  }catch{
+    if(take!==run)return
+    stop()
+    status.textContent='The sample couldn’t play. The five dots show the spacing.'
+    status.hidden=false
+  }
+}
+window.addEventListener('pagehide',stop)
+</script>
+</html>
