@@ -4,7 +4,9 @@
 
 # Sustain
 
-The [ChatGPT Site](https://sustain.q32.chatgpt.site) is currently private. Anyone can play the download locally.
+**[Play Sustain in your browser](https://sustain.q32.chatgpt.site)**
+
+The game is public on ChatGPT Sites. No sign-in or download required.
 
 Bellweather, Colorado. Summer of 1997. Your train is running late.
 
