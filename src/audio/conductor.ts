@@ -11,6 +11,7 @@ type Performance = { score: Piece; start: number; next: number; mode: Mode; paus
 const clamp = (v:number) => Math.max(0,Math.min(1,v))
 const quiet = new Set(['empty','return','credits','piano','reprise'])
 const ahead = .145
+const earthRest = 11.8
 
 export function boundary(score: Piece, elapsed: number) {
   return score.bars.find(t=>t>=elapsed) ?? Math.max(score.duration,elapsed)
@@ -138,13 +139,27 @@ export class Conductor {
     const outside = s.phase==='turn' || s.phase==='wide'
     const wide = s.phase==='wide'
     const depth = wide ? 1 : clamp(Math.abs(s.angle))
+    if (s.waitingForStar && this.lifted) {
+      this.stop(t,.44)
+      this.lifted=this.opened=this.invited=false
+      this.earliestDistance=t
+    }
     if (outside && depth>.014 && !this.lifted) {
       this.lifted=true
-      this.startTime=t
-      this.start(passage,'together',t)
+      // A bookmark inside a memory must not play the opening bars again.
+      const elapsed=s.sequenceT===undefined?0:passage.bars[4]+s.sequenceT
+      this.startTime=t-elapsed
+      if (wide && s.sequenceT!==undefined) {
+        if(s.sequenceT>=earthRest){
+          this.invited=true
+          this.start(distance,'distance',t,s.sequenceT-earthRest)
+        }
+      } else if(elapsed<passage.duration)this.start(passage,'together',t,elapsed)
     }
+    if(s.sequenceT!==undefined&&(this.last?.sequenceT===undefined||s.phase!==this.last.phase))this.restUntil=t+.72
     if (outside && depth>.34) this.opened=true
-    if (wide && s.scale>.20 && !this.invited && t>=this.earliestDistance) {
+    const far=s.sequenceT===undefined?s.scale>.20:s.sequenceT>=earthRest
+    if (wide && far && !this.invited && t>=this.earliestDistance) {
       // Never cut off the common cadence if the camera opened quickly.
       // A late listener gets a second, more spacious orchestration.
       const p=this.performance
@@ -246,7 +261,9 @@ export class Conductor {
       if (t>=p.start+p.score.duration) {
         this.performance=undefined
         if (p.mode==='together') this.earliestDistance=t+1.9
-        this.restUntil = t+this.paths.wait(s.walking,outside)
+        // Keep the familiar two-bar phrases close together while the
+        // camera is travelling. The long walking rests return with control.
+        this.restUntil = t+(s.sequenceT!==undefined?1.24:this.paths.wait(s.walking,outside))
       }
     } else if (this.pending<0 && t>=this.restUntil && s.phase!=='coda') {
       const part = outside ? Math.max(0,Math.min(3,s.voice)) as Age : s.age
@@ -281,9 +298,16 @@ export class Conductor {
     const leftMoment=this.last?.memory!==undefined && this.last.memory!==s.memory
     if (leftTape || leftMoment) st.cancelPending(t)
     st.prune(t)
-    st.set(st.master,s.mute ? 0 : 1,t,.011)
+    const menu=s.underMenu||this.last?.underMenu
+    st.set(st.master,s.mute ? 0 : s.underMenu ? .61 : 1,t,!s.mute&&menu ? .19 : .011)
     st.set(st.music,clamp(s.music),t,.027)
     st.set(st.effects,clamp(s.effects),t,.027)
+    if(s.title){
+      // Let the same breeze continue across Continue. The first bar and
+      // every scheduled contact still belong to the actual saved scene.
+      this.sounds.update(s,undefined,t)
+      return
+    }
     st.pedal(s.sustain,t)
     this.changeScene(s,t)
     this.sounds.update(s,this.last,t)

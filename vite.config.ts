@@ -12,7 +12,7 @@ export default defineConfig({
     output:{codeSplitting:{groups:[
       {name:'camera',test:/node_modules\/three\//},
       {name:'sound',test:/src\/audio\//},
-      {name:'landscape',test:/src\/(art\/(trail|valley)(\/|\.ts)|game\/map\.ts)/},
+      {name:'landscape',test:/src\/(view\/time\/(space|earth)\.ts|art\/(trail|valley)(\/|\.ts)|game\/map\.ts)/},
     ]}}
   } },
 })

@@ -3,6 +3,14 @@ import assert from 'node:assert/strict'
 import {Game} from '../src/game/game'
 import {menu,controlGuide} from '../src/ui/menu'
 
+test('the piano names the D-pad, the play button and the separate step before walking',()=>{
+  const g=new Game()
+  g.action('act');g.action('assist');g.advance(3)
+  assert.match(g.helpText('pad'),/D-pad.*A plays.*B to stand up.*stick to walk/)
+  assert.match(controlGuide('pad',g),/D-pad ← →.*Choose a note.*B<\/dt><dd>Stand up/)
+  assert.doesNotMatch(g.helpText('keyboard'),/D-pad/)
+})
+
 test('help on the unopened tape offers the two actual ways to begin',()=>{
   const g=new Game()
   for(const device of ['mouse','keyboard','pad','touch'] as const){
@@ -30,6 +38,7 @@ test('hints retire with the action or change of gesture, never with a line of di
   g.showHint();assert.match(g.s.notice.text,/Tap Sustain/)
   g.refreshHint('mouse');assert.equal(g.s.notice.text,'')
   g.showHint('mouse');assert.match(g.s.notice.text,/Click Sustain/)
+  for(let i=0;i<7;i++)g.key(i)
   g.advance(9)
   g.action('next')
   const line=g.s.notice.text
@@ -53,14 +62,17 @@ test('assistance has a keyboard shortcut and a direct controller route in both s
     g.advance(2.74)
     assert.ok(!controlGuide('keyboard',g).includes(activity))
     if(g.s.mode==='piano'){
-      g.key(1);g.action('next');g.action('next')
+      for(let i=0;i<8;i++)g.key(1)
+      g.action('next');g.action('next')
     }
   }
 })
 
 test('controller assistance on an optional look through the lens cannot choose another summer',()=>{
   const g=new Game()
-  g.action('act');g.action('assist');g.advance(2.74);g.key(2);g.action('back')
+  g.action('act');g.action('assist');g.advance(2.74);
+  for(let i=0;i<8;i++)g.key(2)
+  g.action('back')
   g.visit('dome');g.action('act');g.action('act');g.advance(4)
   assert.equal(g.s.mode,'scope')
   const first=()=>menu('cassette',g,'pad',true,false).match(/data-cmd="([^"]+)"/)?.[1]

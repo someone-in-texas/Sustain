@@ -18,12 +18,13 @@ const reload=(g:Game)=>{
   assert.ok(state,'should be able to reopen '+g.s.part+'/'+g.s.mode)
   return new Game(state,g.settings)
 }
-function childhood(a=.214,b=.627){
+function childhood(a=.214,b=.627,notes=8){
   const g=new Game(fresh(1997))
   g.action('act');g.advance(1.44)
   for(const dt of [a,b,.22,.306,.55]){g.action('act');g.advance(dt)}
+  for(let i=1;i<notes;i++){g.key(i%2?3:5);g.advance(.22)}
   g.key(2);g.advance(.8)
-  assert.equal(g.s.noteCount,1)
+  assert.equal(g.s.noteCount,notes)
   return g
 }
 function grow(g:Game,choice='skip'){
@@ -46,7 +47,7 @@ function grow(g:Game,choice='skip'){
   assert.equal(outside(g.s),false)
   return g
 }
-function turn(g:Game){
+function star(g:Game){
   g.advance(31)
   assert.equal(g.s.done,true)
   assert.equal(g.s.mode,'piano')
@@ -58,6 +59,16 @@ function turn(g:Game){
   assert.equal(g.x,0)
   return g
 }
+function explore(g:Game){
+  g.rotate(1)
+  g.advance(180)
+  assert.equal(g.s.reached,true)
+  assert.equal(g.s.scale,1)
+  g.action('back')
+  g.drain()
+  return g
+}
+function turn(g:Game){return explore(star(g))}
 function wide(g:Game){
   g.rotate(.81)
   g.action('next')
@@ -80,7 +91,7 @@ test('skip the menu fade only while listening for the five knocks',()=>{
   assert.equal(h.sound.takingKnocks,true)
   h.advance(1.25)
   assert.equal(h.sound.takingKnocks,false)
-  h.key()
+  for(let i=0;i<8;i++)h.key()
   const older=grow(h)
   older.advance(31)
   assert.equal(older.sound.phase,'piano')
@@ -146,6 +157,8 @@ test('auto pattern schedules exact contacts, including after a partially played 
       if(partial<3)near(attacks[3]-attacks[2],.22)
       if(partial<4)near(attacks[4]-attacks[3],.30)
       assert.equal(g.s.noteCount,0)
+      for(let n=0;n<7;n++)g.action('assist')
+      assert.equal(completed(g.s),false)
       g.action('assist')
       assert.ok(completed(g.s))
     }
@@ -210,6 +223,7 @@ test('clearing a doorway cannot complete a movement, and a walk into the distanc
     g=reload(g)
   }
   g.advance(LEAVING.star+.01)
+  explore(g)
   for(const part of [4,5]){
     g.rotate(1)
     for(const travel of [1,-1]){
@@ -287,11 +301,11 @@ test('unlimited actions are bounded and a half-hour lake pause is still a real t
   assert.ok(threads(h).some(a=>a.mark.place==='lake' && a.mark.duration>1799.9))
   assert.equal(h.traces.filter(m=>m.kind==='knock').length,5)
   assert.equal(h.keys.length,24)
-  assert.equal(reload(g).s.noteCount,12001)
+  assert.equal(reload(g).s.noteCount,12008)
 })
 
 test('an evening of improvisation keeps every contact in the first two phrases',()=>{
-  const g=childhood()
+  const g=childhood(.214,.627,1)
   for(const [i,k] of [5,6,4,3,2,7,1].entries()){
     g.key(k)
     g.advance(i%2?.21:.37)
@@ -789,10 +803,10 @@ test('the bird shares the bench once and a shortcut never carries its call into 
 
 test('each hand starts with its own gesture and can only recall events from that age',()=>{
   for(const trip of ['both','skip','offer']){
-    const g=turn(grow(childhood(.28,.65),trip))
+    const g=star(grow(childhood(.28,.65),trip))
     g.remember(0)
     assert.equal(g.s.movedStar,false)
-    g.rotate(1)
+    explore(g)
     const h=g.s.history
     const known=JSON.stringify(h)
     const gesture=()=>h.traces[g.s.selected]?.kind
@@ -1030,7 +1044,7 @@ test('the payphone gives someone a moment to answer, unless we walk away or ask 
 })
 
 test('only the on-demand star hint names the current control and it follows a turn back',()=>{
-  const g=turn(grow(childhood()))
+  const g=star(grow(childhood()))
   g.advance(90)
   assert.equal(g.titleQuiet,true)
   assert.ok(g.s.notice.until<g.s.t)
@@ -1046,6 +1060,8 @@ test('only the on-demand star hint names the current control and it follows a tu
   g.showHint('mouse')
   assert.match(g.s.notice.text,/right to turn farther/)
   g.rotate(.83);g.refreshHint('mouse')
+  assert.match(g.s.notice.text,/right to turn farther/)
+  explore(g)
   assert.equal(g.s.notice.text,'')
   g.showHint('keyboard')
   assert.match(g.s.notice.text,/E plays/)

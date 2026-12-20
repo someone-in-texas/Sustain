@@ -1,4 +1,4 @@
-import { atTape, tapping as takingKnocks } from '../game/tape'
+import { atTape, canFinish, notesLeft, tapping as takingKnocks } from '../game/tape'
 import { tapeLabel } from './recordings'
 import { btn, icon, keytag } from './menu'
 import { notation } from './illustrations'
@@ -43,6 +43,23 @@ export class Surface {
   private starX=-1
   private evening=new Evening()
   private lastTape=''
+  private slider:HTMLInputElement|null=null
+  private stop=-1
+  private moveSlider(g:Game){
+    this.stop=g.currentStop
+    this.slider!.value=String(this.stop)
+    this.nameStop(g)
+  }
+  private nameStop(g:Game){
+    const el=this.slider!,n=el.valueAsNumber
+    const name=g.stops[n].title
+    el.setAttribute('aria-valuetext',name)
+    el.style.setProperty('--played',(n/(g.stops.length-1)*100)+'%')
+    el.previousElementSibling!.querySelector('span')!.textContent=name
+    const row=el.closest('.scrub')!
+    row.querySelector('[data-cmd=earlier]')!.setAttribute('aria-disabled',String(n===0))
+    row.querySelector('[data-cmd=later]')!.setAttribute('aria-disabled',String(n===g.stops.length-1))
+  }
   private watching=false
   private revealUntil=0
   private game?:Game
@@ -73,9 +90,8 @@ export class Surface {
   paint(g:Game,device:Device,started:boolean,restored:boolean,soundDelay=0,padNote=-1) {
     const {s,settings:st}=g
     if(g!==this.game){
-      // Only a new visitor sees the wordmark over the sunset. On
-      // Continue, even the first frame belongs to the saved picture.
-      this.title.hidden=restored||!!this.game
+      // Remove the title immediately when switching to a saved picture.
+      this.title.hidden=started
       this.game=g
       this.lastInput=s.t
       this.turnUntil=0
@@ -87,8 +103,11 @@ export class Surface {
     const touch=!key&&!pad || st.touch
     const late=outside(s)
     const stage=s.mode
-    const opening=!started&&!restored
-    const silent=started&&(stage==='exit'||stage==='chord'||g.titleQuiet)
+    const opening=!started
+    const welcome=opening&&restored
+    const watching=started&&g.sequencing
+    const hidden=watching||started&&g.guiding
+    const silent=started&&(stage==='exit'||stage==='chord'||g.titleQuiet||hidden)
     const atKeys=stage==='piano'
     const tapping=atKeys&&s.tape&&takingKnocks(s)
     const close=atKeys||stage==='scope'||stage==='duet'||late
@@ -97,17 +116,15 @@ export class Surface {
     const invitation='A star moves over the ridge. '+(pad?'Move the stick right.':touch||device==='mouse'?'Use Turn the sky or drag sideways.':'Turn the sky with the right arrow.')
     const arriving=!!g.arrivedFrom&&stage==='walk'&&s.chapterT<(st.reduced?.16:1.5)
     const manual=pad&&padNote>=0&&atKeys&&!tapping
-    const watching=started&&g.guiding
-    const act=watching?'Look around':arriving?'':manual?'Play '+pitches[padNote]:intent(s)
+    const act=hidden||arriving?'':manual?'Play '+pitches[padNote]:intent(s)
     // The player may not have touched a control for miles. Let an
     // approaching door be as legible as it was at the start of the walk.
     const walkAction=stage==='walk'?act:''
     if(walkAction&&walkAction!==this.walkAction)this.lastInput=s.t
     this.walkAction=walkAction
     const recorder=started&&atTape(s)&&!g.autoPattern
+    const finish=recorder&&canFinish(s)&&!g.preview
     const instructions=stage==='scope'?(inFocus(s)?'In focus':'Focus for me'):tapping&&g.contacts.length<g.patternSize?'Tap for me':''
-    const pass=stage==='turn'&&s.opened||stage==='wide'&&s.reached
-    const explore=stage==='turn'&&s.heardMoments.length<2
     if(this.tipEnd===0&&stage==='walk')this.tipEnd=s.t+8
     const intro=this.tipEnd>s.t&&stage==='walk'
     const blocked=soundDelay>0
@@ -116,10 +133,8 @@ export class Surface {
     // Listening to her play shouldn't count as time idle on the keyboard
     // she hands back afterwards.
     if(this.watching&&!watching){
-      // Her hand has finished. The same controls work right through
-      // the pullback, but let the camera settle before lighting them.
-      if(g.selection&&s.selected<0&&!st.reduced&&!st.contrast&&s.t-this.lastInput>2){
-        this.revealUntil=s.t+2.75
+      if(g.browsing&&!st.reduced&&!st.contrast){
+        this.revealUntil=s.t+1.55
         document.body.classList.add('returning')
       }
       this.lastInput=s.t
@@ -135,36 +150,41 @@ export class Surface {
       this.idle=idle
       document.body.classList.toggle('resting',idle)
     }
+    const describe=st.captions||st.mute||blocked
+    const describing=describe&&s.caption.until>s.t
     let words=s.notice.at<=s.t&&s.notice.until>s.t?s.notice.text:''
     if(!words&&recorder&&g.justFilled)words=s.history.keys.length+' notes on tape. You can keep playing.'
+    if(!words&&!describing&&recorder&&!tapping&&!g.preview&&notesLeft(s)&&s.t-g.played>1.5)
+      words=notesLeft(s)+(s.retaking?' to keep this take.':' before the train.')
     if(final)words=(stage==='foot'?s.modeT>.92:s.t<s.questionUntil)?'“Will you do the foot part?”':''
     // In the sky, the speaker itself offers recovery. A line of text
     // across the gold trail would hide the visual equivalent of a voice.
-    if(blocked&&soundDelay<6.4&&!words&&!late&&!silent&&!final&&stage!=='credits'){
+    if(started&&blocked&&soundDelay<6.4&&!words&&!late&&!silent&&!final&&stage!=='credits'){
       words=device==='touch'?'Tap the speaker for sound.':
         device==='mouse'?'Click the speaker for sound.':
         device==='keyboard'?'Press a key for sound.':'Tap the speaker or press a key for sound.'
     }
-    const describe=st.captions||st.mute||blocked
-    const describing=describe&&s.caption.until>s.t
     this.evening.paint(this.surface,started&&stage==='coda'&&(describe||st.music===0),s.modeT)
-    const call=stage==='wide' && s.inspect<2.2
+    const call=!watching&&stage==='wide' && s.inspect<2.2
     const caption=describing?s.caption.text:call?voiceName(s,s.voice):''
     const sign=call && (!describing||Math.abs(s.t-s.inspect-s.caption.at)<.001)
       ? notation(s.voice,witnessedStone(s)==='offer'):''
-    const phase=[stage,device,st.mute,blocked,st.contrast,st.reduced,touch,st.toggle,s.inside,s.part,s.age,late,atKeys,close,final,silent,earliest,explore,act,instructions,opening,intro,arriving,
-      g.contacts.length,tapping?g.tapsShown:-1,g.patternSize,s.retaking,padNote,g.auto,g.autoPattern,s.focused,s.opened,s.reached,s.voice,s.selected,completed(s),restored,started,canShorten(s),
+    const phase=[stage,device,st.mute,blocked,st.contrast,st.reduced,touch,st.toggle,s.inside,s.part,s.age,late,atKeys,close,final,silent,earliest,hidden,act,instructions,opening,intro,arriving,
+      g.contacts.length,tapping?g.tapsShown:-1,g.patternSize,s.retaking,finish,padNote,g.auto,g.autoPattern,s.focused,s.opened,s.reached,s.voice,s.selected,completed(s),restored,started,canShorten(s),
       stage==='echo'&&(describe||st.effects===0)?s.echoCount:-1].join('|')
     if(this.signature!==phase) {
       this.signature=phase
       const body=document.body
       body.classList.toggle('touch',touch)
+      body.classList.toggle('pad',pad)
       body.classList.toggle('high',st.contrast)
       body.classList.toggle('calm',st.reduced)
       body.classList.toggle('opening',opening)
+      body.classList.toggle('welcome',welcome)
       body.classList.toggle('late',late)
       body.classList.toggle('together',stage==='duet'&&s.age===2)
-      body.classList.toggle('following',watching)
+      body.classList.toggle('following',hidden)
+      body.classList.toggle('browsing',g.browsing&&started)
       body.classList.toggle('objects',stage==='walk'||stage==='foot')
       body.classList.toggle('arriving',arriving)
       body.classList.toggle('quiet',silent)
@@ -177,8 +197,10 @@ export class Surface {
         (s.mode==='walk'||late?button('auto',g.auto?'Stop walking':'Walk hands-free','walk',keytag(pad?'Y':key?'W':'')+(g.auto||intro?'<span class="tip">'+(g.auto?'Stop':'Hands-free')+'</span>':''),g.auto?'walker engaged':'walker',!!g.auto):'')
       const sound=blocked?button('enableSound','Enable sound','mute','',late?'engaged':''):button('mute',st.mute?'Turn sound on':'Mute',st.mute?'mute':'sound')
       const roll=recorder?btn('take',keytag(key?'T':'')+'<span><strong>My tape</strong><small></small></span>','my-tape'):''
-      const leftTop=opening||silent||final||stage==='credits'?'':icons+roll
-      const rightTop=(silent||final?'':sound)+(stage==='credits'||opening||final||stage==='exit'?'':button('hint','Hint','help'))+button('pause','Pause and settings','pause')
+      const stop=finish?btn('finishPhrase',printed(pad?'Y':key?'S':'','Stop recording'),'stop-take'):''
+      const leftTop=opening||silent||final||stage==='credits'||late&&!g.browsing?'':icons+roll+stop
+      const find=g.browsing&&started?button('traces','Find a moment','list'):''
+      const rightTop=find+(silent||final?'':sound)+(stage==='credits'||opening||final||stage==='exit'?'':button('hint','Hint','help'))+button('pause','Pause and settings','pause')
       const top='<div class="top"><div>'+leftTop+'</div><div>'+rightTop+'</div></div>'
       const E=pad?'A':key?'E':''
       const Q=pad?'B':key?'Q':''
@@ -188,16 +210,18 @@ export class Surface {
       const explain=touch && !final && (stage==='scope'||stage==='duet'||atKeys&&!tapping&&(s.tape||s.age>0))
       const gesture=click?'<small class="mouse-pedal">Click to hold</small> ':explain?'<small>'+(st.toggle?'Tap':'Hold')+'</small> ':''
       const pedalButton=btn('pedal',icon('sustain')+printed(pad?'LB':key&&!click?'Space':'',gesture+'Sustain'),'pedal','aria-pressed="false"')
-      const go=btn('act',printed(E,act),watching?'secondary':'gold')
+      const go=btn('act',printed(E,act),'gold')
       const flip=(id:string,svg:'left'|'right',label:string)=>button(id,label,svg,'','dir')
       const walkPanel=touch?'<div class="dirs">'+flip('left','left','Walk left')+flip('right','right','Walk right')+'</div>':
         '<span class="walkkey">'+printed(pad?'Stick':'← →','Walk')+'</span>'
       let main='', directions='', extra=''
-      if(opening) {
-        directions=touch?'':walkPanel
+      if(welcome) {
+        const choose=touch?'':E
+        main=btn('begin',printed(choose,'Continue'))+btn('confirm',printed(choose,'New playthrough'))
+      } else if(opening) {
+        directions=pad?btn('back',printed('B','Stand up'),'back-btn'):touch?'':walkPanel
         main=go
-      } else if(!started)main=btn('begin',printed(E,'Continue'),'gold')
-      else if(stage==='credits'){
+      } else if(stage==='credits'){
         main='<div class="credit-text"><img src="./title.svg" alt="Sustain"><p>Made with GPT-6.3 Astra</p><p>Acoustic instruments from Versilian Studios<br>Additional music and sound by ElevenLabs</p><div>'+btn('again','Visit again','gold')+btn('confirm','Start over')+'</div></div>'
       } else if(final)main=stage==='foot'?pedalButton:''
       else if(silent){
@@ -206,20 +230,21 @@ export class Surface {
         if(stage==='echo'&&(describe||st.effects===0))directions=this.knocks(s.echoCount,s.tapCount)
         if(canShorten(s))extra=btn('next',nextLabel(s))
       }else if(late){
-        const farther=stage==='wide'&&!s.reached
         const turns=stage==='turn'
           ? button('turnLeft','Turn back','ccw','','dir')+button('turnRight','Turn farther','cw','','dir')
-          : button('turnLeft','Zoom in','narrow','','dir')+button('turnRight','Zoom out','widen','<span>Zoom out</span>',farther?'dir widen beckon':'dir widen')
+          : button('turnLeft','Zoom in','narrow','','dir')+button('turnRight','Zoom out','widen','','dir')
         const motion=stage==='turn'?device==='mouse'?printed('↔','Drag to turn'):printed('← →','Turn'):
           device==='mouse'?printed('→','Drag right to zoom out'):printed('→','Zoom out')
-        directions=touch?'<div class="late-dirs"><div class="dirs">'+turns+'</div>'+walkPanel+'</div>':
-          '<span class="walkkey'+(farther?' farther':'')+'">'+motion+printed(pad?'↑ ↓':'A D','Walk')+'</span>'
-        main=go+pedalButton
-        if(!watching){
-          if(pass)extra=btn('next',nextLabel(s),stage==='turn'&&!explore?'advance beckon':'advance',
-            stage==='turn'?'aria-description="Listen to the other voices. You can come back."':'')
-          if(s.mode==='turn'&&s.opened)extra=btn('traces','Find a moment',explore?'secondary beckon':'secondary')+extra
-          if(backLabel(s))extra=btn('back',printed(Q,backLabel(s)),'secondary')+extra
+        directions=touch?'<div class="late-dirs"><div class="dirs">'+turns+'</div>'+(g.browsing?walkPanel:'')+'</div>':
+          '<span class="walkkey">'+motion+(g.browsing?printed(pad?'↑ ↓':'A D','Walk'):'')+'</span>'
+        main=go+(g.browsing?pedalButton:'')
+        if(g.browsing){
+          const back=backLabel(s)?btn('back',printed(Q,backLabel(s)),'secondary'):''
+          const label=pad?'D-pad ← →':device==='keyboard'?'[ ]':''
+          extra=back+'<div class="scrub">'+button('earlier','Previous moment','left')+
+            '<div><div class="moment">'+keytag(label)+'<span></span></div>'+
+            '<input type="range" id="timeline" min="0" max="'+(g.stops.length-1)+'" step="1" title="Slide to an age, moment or view" aria-label="Ages, moments and views"></div>'+
+            button('later','Next moment or view','right')+'</div>'+btn('next',nextLabel(s),'advance')
         }
       }else{
         if(stage==='scope')directions=touch?'<div class="dirs">'+button('turnLeft','Turn left','ccw','','dir')+button('turnRight','Turn right','cw','','dir')+'</div>':
@@ -235,7 +260,7 @@ export class Surface {
         }
         if(stage==='piano'&&!tapping&&(s.age!==0||s.tape)){
           extra=this.keys(key,pad,padNote)
-          if(pad)directions+='<span class="walkkey note-choice">'+printed('↑↓','Choose a key')+'</span>'
+          if(pad)directions+='<span class="walkkey note-choice">'+printed('D-pad','← → Notes')+'</span>'
         }
         if(tapping)extra=this.knocks(g.tapsShown,g.patternSize)+extra
         if(stage==='scope')extra=btn('back',printed(Q,backLabel(s)),'step-back')+extra
@@ -243,7 +268,15 @@ export class Surface {
       }
       const hud=this.surface.querySelector('#hud')!
       const focus=(document.activeElement as HTMLElement)?.dataset.cmd
-      hud.innerHTML=top+'<div class="strip"><div class="start">'+directions+'</div><div class="extras">'+extra+'</div><div class="actions">'+main+'</div></div>'
+      const sliding=document.activeElement?.id==='timeline'
+      hud.innerHTML=hidden?'':top+'<div class="strip"><div class="start">'+directions+'</div><div class="extras">'+extra+'</div><div class="actions">'+main+'</div></div>'
+      this.slider=hud.querySelector<HTMLInputElement>('#timeline')
+      if(this.slider){
+        this.slider.oninput=()=>this.nameStop(g)
+        this.slider.onpointercancel=()=>this.moveSlider(g)
+        this.moveSlider(g)
+        if(sliding)this.slider.focus({preventScroll:true})
+      }
       if(focus&&document.activeElement===document.body){
         const el=hud.querySelector<HTMLButtonElement>('button[data-cmd="'+focus+'"]')
         ;(el||this.picture).focus({preventScroll:true})
@@ -265,6 +298,7 @@ export class Surface {
         el.querySelector('small')!.textContent=label.count
       }
     }
+    if(this.slider&&this.stop!==g.currentStop)this.moveSlider(g)
     if(late&&!silent&&started){
       const amount=stage==='turn'?s.angle:s.scale
       const limit=amount<.00001?-1:amount>.99999?1:0
@@ -281,7 +315,7 @@ export class Surface {
           if(note&&stage==='wide')note.textContent=device==='mouse'?limit>0?'Drag left to zoom in':limit<0?'Drag right to zoom out':'Drag to zoom':
             limit>0?'Zoom in':limit<0?'Zoom out':'Zoom'
           if(note&&stage==='turn'&&device==='mouse')note.textContent=limit>0?'Drag left to turn':limit<0?'Drag right to turn':'Drag to turn'
-          if(key)key.textContent=limit>0?'←':limit<0?'→':'← →'
+          if(key)key.textContent=pad?'Stick':limit>0?'←':limit<0?'→':'← →'
         }
       }
     }
@@ -291,8 +325,9 @@ export class Surface {
     if(this.lastLocation!==place){
       this.lastLocation=place
       const scene=late?'Sky':s.inside==='motel'?'Motel room':locations[place]
-      const lab=opening?'Mountain station, summer 1997. '+(pad?'Press A to start the tape or use the stick to walk.':touch?'Start the tape, or tap the platform and choose Stand up.':'Press E to start the tape or use the arrows to walk.'):
-        !started?'Continue your walk.':stage==='exit'?'Evening at the station.':earliest?invitation:
+      const lab=welcome?'Sustain. Continue your walk or choose New playthrough.':
+        opening?'Mountain station, summer 1997. '+(pad?'Press A to start the tape or B to stand up.':touch?'Start the tape, or tap the platform and choose Stand up.':'Press E to start the tape or use the arrows to walk.'):
+        watching?'Your memories are playing. Tap the picture or press Escape to pause.':stage==='exit'?'Evening at the station.':earliest?invitation:
         stage==='chord'?'The brass pedal is down.':stage==='coda'?'Her hands settle on the low keys.':
         stage==='echo'?'The woman at the piano raises her hand to knock.':scene+'.'+(act?' '+act:'')
       if(lab&&lab!==this.lastLabel){

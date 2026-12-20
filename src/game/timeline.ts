@@ -2,6 +2,7 @@ import type { Age, Place, Pose } from '../art/types'
 import type { Footprint, History, Mark, Trace } from './memory'
 
 export const MAX_TRACES = 224
+export const MIN_NOTES = 8
 export const KEY_PHRASE = 24
 const BOUNCE_PHRASE = 7
 export const emptyHistory = (): History => ({

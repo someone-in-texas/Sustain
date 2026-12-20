@@ -14,7 +14,7 @@ const first=()=>{
   g.action('assist')
   g.advance(3)
   assert.equal(outing(g.s),undefined)
-  g.key(4)
+  for(const key of [4,2,0,1,5,4,3,2])g.key(key)
   return g
 }
 const reload=(g:Game)=>{
@@ -61,7 +61,7 @@ test('a single warm stop, a choice on the bench and no queue of errands',()=>{
   g.action('act');g.advance(2)
   assert.equal(checkDeparture(g.s),false)
   assert.equal(outing(reload(g).s),undefined)
-  assert.deepEqual(g.s.history.keys,[4])
+  assert.deepEqual(g.s.history.keys,[4,2,0,1,5,4,3,2])
   assert.equal(g.s.age,0)
 })
 test('the house she can see in the glass is only familiar after an actual visit',()=>{
@@ -117,9 +117,14 @@ test('the last piece has a deliberate entrance separate from listening or steppi
   g.action('next');g.action('next')
   g.advance(31);g.action('next');g.advance(28)
   g.rotate(.9);g.action('next')
+  assert.equal(g.s.mode,'turn')
+  g.rotate(.1)
+  for(let i=0;i<180&&g.s.mode!=='wide';i++)g.advance(1)
   assert.equal(g.s.mode,'wide')
   assert.equal(checkDeparture(g.s),false)
-  g.rotate(1)
+  g.rotate(1);g.action('next')
+  assert.equal(checkDeparture(g.s),false)
+  g.advance(43)
   assert.equal(checkDeparture(g.s),true)
   const panel=menu('leave',g,'touch',true,false)
   assert.match(panel,/Keep listening/)

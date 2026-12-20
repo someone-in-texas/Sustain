@@ -1,5 +1,5 @@
 import type {Game} from '../game/game'
-import {canKeep, contacts, keysOnTape, listenTo, patternSize, tapping, writingNotes, type Take} from '../game/tape'
+import {canFinish, canKeep, contacts, keysOnTape, listenTo, notesLeft, patternSize, tapping, writingNotes, type Take} from '../game/tape'
 import {KEY_PHRASE, keyTimes, phraseLimit, rhythm} from '../game/timeline'
 import type {State} from '../game/state'
 
@@ -63,7 +63,7 @@ export function takePanel(g:Game,button:Button) {
         button('hear/'+s.retaking,'Hear new take'+label(s,s.retaking,'new'))+
         button('compare','Hear old take'+label(s,s.retaking,'old'))+'</div>'+
         (canKeep(s)?button('keep',tap?'Keep new knocks':'Keep new tune','primary'):'')+
-        (!full?button('dismiss',tap?'Keep tapping':'Add notes'):'')+
+        (!full?button('dismiss',tap?'Keep tapping':notesLeft(s)||'Add notes'):'')+
         button('retake/'+s.retaking,tap?'Knock again':'Try again')+
         button('discard',tap?'Use old knocks':'Use old tune','bare')
     }
@@ -72,7 +72,7 @@ export function takePanel(g:Game,button:Button) {
     return '<p class="track-intro">'+describe+'</p>'+label(s,s.retaking)+
       (s.draft.length?hear(s.retaking):hasOld?button('compare','Hear old take'):'')+
       (canKeep(s)?button('keep',tap?'Keep these knocks':'Keep this tune','primary'):'')+
-      (!full?button('dismiss',tap?'Keep tapping':'Keep playing'):'')+
+      (!full?button('dismiss',tap?'Keep tapping':notesLeft(s)||'Keep playing'):'')+
       (s.draft.length?retry(s.retaking):'')+
       button('discard',hasOld?'Use the old '+(tap?'rhythm':'tune'):'Cancel this take','bare')
   }
@@ -82,13 +82,13 @@ export function takePanel(g:Game,button:Button) {
   const left=phraseLimit(s.history)-notes
   const capacity=left===1?'one more note':left+(notes?' more notes':' notes')
   const words=tapping(s)?'Take your time between taps.':
-    recording?'There’s room for '+capacity+'.':
+    recording?(notesLeft(s)?notesLeft(s)+' to finish the tune. ':'')+'There’s room for '+capacity+'.':
       'Your tune is on the tape. Play as long as you like.'
   const row=(track:Take)=>'<section class="track">'+label(s,track)+
     '<div class="grid">'+hear(track)+retry(track)+'</div></section>'
   return '<p class="track-intro">'+words+'</p>'+
     (hits?row('knock'):'')+(notes?row('play'):'')+
-    (recording&&notes?button('finishPhrase','Stop recording here'):'')+
+    (canFinish(s)?button('finishPhrase','Stop recording here'):'')+
     button('dismiss','Back to the piano',hits?'bare':'primary')
 }
 

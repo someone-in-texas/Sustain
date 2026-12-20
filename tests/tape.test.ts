@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game/game'
 import { Book, ORIGINAL, restore, saveText } from '../src/game/storage'
-import { fresh } from '../src/game/state'
-import { canKeep, contacts, keysOnTape, listenTo, patternSize, tapping, writingNotes } from '../src/game/tape'
+import { completed, fresh } from '../src/game/state'
+import { canFinish, canKeep, contacts, keysOnTape, listenTo, patternSize, tapping, writingNotes } from '../src/game/tape'
 import { KEY_PHRASE, keyTimes, recordedNotes, threads } from '../src/game/timeline'
 
 function open(count:3|5=5) {
@@ -23,6 +23,20 @@ function reload(g:Game) {
   return new Game(state)
 }
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b)
+test('the menu can carry the background score, but stops the tape and its scheduled contacts',()=>{
+  const g=new Game()
+  g.action('act')
+  assert.equal(g.canPlayUnderMenu,false)
+  g.action('assist')
+  assert.equal(g.canPlayUnderMenu,false)
+  g.advance(4)
+  assert.equal(g.canPlayUnderMenu,true)
+  g.playTape('knock')
+  assert.equal(g.canPlayUnderMenu,false)
+  g.advance(5)
+  g.action('back')
+  assert.equal(g.canPlayUnderMenu,true)
+})
 test('the cassette has room for five knocks and 24 piano contacts. A full tape leaves the keyboard playable',()=>{
   const g=open()
   assert.equal(tapping(g.s),false)
@@ -112,11 +126,11 @@ test('retake knocks without erasing the chosen notes. The first tap is a new dow
 })
 test('a saved short phrase has an end, even on a very long visit. A rejected draft cannot change it',()=>{
   let g=open()
-  g.key(2);g.advance(1);g.key(4)
+  for(const key of [2,4,5,3,2,0,1,4]){g.key(key);g.advance(.25)}
   g.finishPhrase()
   g.key(1)
   const taps=g.s.taps.slice()
-  assert.deepEqual(listenTo(g.s,'play').map(q=>q.key),[2,4])
+  assert.deepEqual(listenTo(g.s,'play').map(q=>q.key),[2,4,5,3,2,0,1,4])
   assert.equal(writingNotes(g.s),false)
   g.retake('play')
   g.key(6);g.advance(.3);g.key(0)
@@ -136,15 +150,15 @@ test('a saved short phrase has an end, even on a very long visit. A rejected dra
   g.action('back');g.action('auto');g.action('home');g.action('next');g.visit('motel')
   assert.equal(g.s.mode,'piano')
   g.retake('')
-  assert.deepEqual(listenTo(g.s,'play').map(q=>q.key),[2,4])
+  assert.deepEqual(listenTo(g.s,'play').map(q=>q.key),[2,4,5,3,2,0,1,4])
   g.retake('play')
-  for(const k of [7,5,0,4]){g.advance(.55);g.key(k)}
+  for(const k of [7,5,0,4,2,4,1,2]){g.advance(.55);g.key(k)}
   g.keepTake()
   for(let i=0;i<750;i++){g.key(i%8);g.advance(.13)}
   const n=reload(g)
   assert.deepEqual(n.s.taps,taps)
-  assert.deepEqual(listenTo(n.s,'play').map(q=>q.key),[7,5,0,4])
-  assert.equal(recordedNotes(n.s.history),4)
+  assert.deepEqual(listenTo(n.s,'play').map(q=>q.key),[7,5,0,4,2,4,1,2])
+  assert.equal(recordedNotes(n.s.history),8)
   assert.equal(writingNotes(n.s),false)
 })
 test('a three-tap bookmark retains its rhythm and ends after its original eight notes',()=>{
@@ -204,6 +218,8 @@ test('listening back plays the chosen keys without triggering first discovery of
   g.key(2);g.advance(.2);g.key(5)
   g.retake('play')
   g.key(3);g.advance(.46);g.key(2)
+  g.advance(.5)
+  for(const key of [4,6,5,7,1,4]){g.key(key);g.advance(.16)}
   g.keepTake()
   g.key(5)
   const written=g.s.played
@@ -247,7 +263,7 @@ test('both paper labels play without choosing, even across a three-to-five repla
   const {tapeLabel}=await import('../src/ui/recordings')
   for(const count of [3,5] as const){
     const g=open(count),s=g.s
-    for(const key of [6,2,4]){g.advance(.3);g.key(key)}
+    for(const key of [6,2,4,2,5,3,1,3]){g.advance(.3);g.key(key)}
     g.finishPhrase()
     const taps=s.taps.slice()
     const panel=()=>menu('take',g,'keyboard',true,false)
@@ -260,7 +276,7 @@ test('both paper labels play without choosing, even across a three-to-five repla
       const before=structuredClone(recorded())
       g.retake(kind)
       const previous=listenTo(s,kind,true)
-      const draft=kind==='knock'?[1,1,1,1,1]:[1,5,6,7]
+      const draft=kind==='knock'?[1,1,1,1,1]:[1,5,6,7,5,2,6,4]
       for(const key of draft){g.advance(.17);g.key(key)}
       assert.match(panel(),/Hear new take/)
       assert.match(panel(),/Hear old take/)
@@ -287,9 +303,63 @@ test('both paper labels play without choosing, even across a three-to-five repla
       assert.equal(g.patternSize,kind==='knock'?5:count)
       if(kind==='play')g.keepTake()
       else g.retake('')
-      assert.deepEqual(s.history.keys,[1,5,6,7])
+      assert.deepEqual(s.history.keys,[1,5,6,7,5,2,6,4])
       assert.deepEqual(s.taps,taps)
     }
     assert.equal(reload(g).s.tapCount,count)
   }
+})
+
+test('eight played notes open both the stop button and the train, including after a reload',async()=>{
+  const {menu}=await import('../src/ui/menu')
+  let g=open()
+  for(let i=0;i<7;i++)g.key(i)
+  g.finishPhrase()
+  assert.equal(g.s.history.kept,undefined)
+  assert.equal(completed(g.s),false)
+  assert.doesNotMatch(menu('take',g,'touch',true,false),/data-cmd="finishPhrase"/)
+  g.playTape('play')
+  g.advance(12)
+  assert.equal(g.s.noteCount,7)
+  g.action('next')
+  assert.equal(g.s.age,0)
+  g.visit('bench');g.action('act')
+  assert.equal(g.shouldConfirm,false)
+  assert.match(g.s.notice.text,/one more note/)
+  g.visit('station');g.action('act')
+  g=reload(g)
+  assert.equal(canFinish(g.s),false)
+  g.key(7)
+  assert.equal(canFinish(g.s),true)
+  assert.equal(completed(g.s),true)
+  assert.match(menu('take',g,'touch',true,false),/data-cmd="finishPhrase"/)
+  assert.equal(writingNotes(g.s),true)
+  g.finishPhrase()
+  assert.equal(g.s.history.kept,8)
+  assert.equal(g.justFilled,true)
+  g.key(2)
+  g=reload(g)
+  assert.deepEqual(g.s.history.keys,[0,1,2,3,4,5,6,7])
+  assert.equal(g.s.noteCount,9)
+  g.action('next')
+  assert.equal(g.s.age,1)
+})
+test('a draft needs eight notes and a legacy short take survives the remaining playing',()=>{
+  const early=open()
+  early.key(3);early.key(6)
+  early.s.history.kept=2
+  const g=reload(early)
+  for(let i=0;i<6;i++)g.key(i)
+  assert.deepEqual(g.s.history.keys,[3,6])
+  assert.equal(completed(g.s),true)
+  g.retake('play')
+  for(let i=0;i<7;i++)g.key(i)
+  g.keepTake()
+  assert.equal(g.s.retaking,'play')
+  assert.deepEqual(g.s.history.keys,[3,6])
+  assert.equal(canFinish(g.s),false)
+  g.key(7)
+  assert.equal(canFinish(g.s),true)
+  g.keepTake()
+  assert.deepEqual(reload(g).s.history.keys,[0,1,2,3,4,5,6,7])
 })

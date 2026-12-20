@@ -66,6 +66,7 @@ test('a live contact, its single recall and a reload at the porch share one loca
     assert.equal(thread.mark.t,contact.t)
     assert.equal(g.s.history.traces.filter(m=>m.kind==='collar').length,1)
     g.s.mode='turn'
+    g.s.reached=true
     const now=g.s.t
     g.follow(thread.mark)
     g.advance(6)

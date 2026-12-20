@@ -1,4 +1,4 @@
-import {ANCHORS as A, STAGE} from '../game/map'
+import {ANCHORS as A, sodaEdge, STAGE} from '../game/map'
 import {currentTarget, world, type State, type Target} from '../game/state'
 import {resident} from '../art/trail/route'
 
@@ -27,7 +27,7 @@ export function walkingHit(s:State,x:number,y:number,spiral=false):Hit|undefined
   if(s.age===2&&!s.met&&spiral&&currentTarget(s)==='dock')return at('dock')
   if(box(95,s.age<2?235:246,137,280)||s.age===0&&box(155,268,180,281))return 'cassette'
   if(box(-9,127,39,265))return at('phone')
-  if(box(39,136,94,278))return at('soda')
+  if(box(39,136,sodaEdge,278))return at('soda')
   if(box(129,118,266,284))return at('piano')
   if(box(305,s.age===0?157:36,388,280))return at('tree')
   if(box(452,190,580,282))return at('bench')

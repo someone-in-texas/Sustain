@@ -91,7 +91,18 @@ const spiral = plate(function* () {
     stars.push({x:cc*u-ss*v,y:ss*u+cc*v,alpha:(.22+random()*.74)*smooth(.9,.38,r),phase:random()*TAU,
       col:i%5===0?'#ffb9a9':i%2 ? '#ffffec' : '#acddff'})
   }
-  return { plate:image.bake(),stars }
+  // Keep a dust lane, or a bright star on it, from blinking in and
+  // out of a single pixel as the spiral recedes.
+  const sheets=[image.bake()]
+  for(let i=1;i<=4;i++){
+    yield
+    const w=Math.round(discW/2**i),h=Math.round(discH/2**i)
+    const mini=layer(w,h,true)
+    mini.imageSmoothingEnabled=true
+    mini.drawImage(sheets[i-1],0,0,w,h)
+    sheets.push(mini.canvas)
+  }
+  return {sheets,stars}
 })
 
 /**
@@ -220,7 +231,7 @@ function sky(c:Ctx,s:Moment) {
     const x=mix(cluster(s).x,focus.x,spread)-v*(ox+far.dx)
     const y=mix(cluster(s).y,focus.y,spread)-v*(oy+far.dy)
     c.globalAlpha=spread*.70
-    imprint(c,far.canvas,x,y,v*far.canvas.width,v*far.canvas.height,smooth(1.27,1.47,v))
+    imprint(c,far.canvas,x,y,v*far.canvas.width,v*far.canvas.height,1)
     c.globalAlpha=1
   }
   const d=windowAt((s.reduced ? 0 : s.distance)*.12,176)
@@ -248,12 +259,14 @@ function galaxy(c:Ctx,s:Moment) {
   if(a<.001)return
   const {x,y,r}=cluster(s)
   const q=r/discR
-  const {plate, stars}=spiral()
+  const {sheets,stars}=spiral()
   c.save()
   c.globalAlpha=a
   const w=discW*q,h=discH*q
   halo(c,x,y,r*.9,r*.51,'#4043a2',.34*s.glow)
-  imprint(c,plate,x-w/2,y-h/2,w,h,smooth(1.27,1.47,q))
+  const stop=Math.log2(1/q)
+  const level=clamp(Math.round(stop),1,sheets.length-1)
+  imprint(c,sheets[level-1],x-w/2,y-h/2,w,h,smooth(level-.23,level+.23,stop),sheets[level])
   if(r>46) {
     const t=s.reduced?0:s.t*.18
     const strength=smooth(46,127,r)
@@ -264,11 +277,15 @@ function galaxy(c:Ctx,s:Moment) {
       const pulse=.81+.17*Math.sin(t+point.phase)
       c.globalAlpha=strength*a*point.alpha*pulse
       if(i%38===0) light(c,X,Y,.74*pulse,s.glow,'#e1c5f9')
-      else dot(c,X,Y,point.col)
+      else {c.fillStyle=point.col;c.fillRect(X,Y,1,1)}
     }
   }
   c.globalAlpha=a
-  halo(c,x,y,r*.29,r*.19,'#fb7e41',.22*s.glow)
+  // The cooler rim and a small warm core separate as the whole disc
+  // comes into view. Leave the eyepiece colours and the arms intact.
+  const whole=smooth(550,295,r)*smooth(64,186,r)
+  halo(c,x,y,r*.69,r*.32,'#657cf9',.095*whole*s.glow)
+  halo(c,x,y,r*.29,r*.19,'#fb7e41',(.22+.056*whole)*s.glow)
   halo(c,x,y,r*.13,r*.08,'#ff944b',.42*s.glow)
   if (r<155) light(c,x,y,.83*smooth(155,84,r),s.glow,'#ffeac4')
   c.restore()
@@ -292,7 +309,8 @@ function distant(c:Ctx,s:Moment) {
         const Y=rand()*355
         const x=320+(X-320)*q,y=180+(Y-180)*q
         const kind=Math.floor(rand()*4)
-        const r=(2+rand()**3*(10+10*layer))*q
+        const radius=2+rand()**3*(10+10*layer)
+        const r=radius*q
         const color=rand()>.55?'#f2a9ab':'#b1c7ff'
         const rotation=rand()*TAU
         const stretch=kind===1 ? .16+rand()*.22 : .33+rand()*.61
@@ -300,21 +318,25 @@ function distant(c:Ctx,s:Moment) {
         if(x < -54 || x>694 || y < -54 || y>414) continue
         const sprinkle=dice(seedOf(n+83,layer*4+i))
         c.save()
-        c.translate(Math.round(x),Math.round(y))
+        c.translate(x,y)
         c.rotate(rotation)
         c.scale(1,stretch)
         c.globalAlpha=zoom*(layer===0?.54:.79)
         halo(c,0,0,r*1.3,r*1.3,color,.57*s.glow)
         halo(c,0,0,r*.52,r*.51,'#ffcfaa',.76*s.glow)
         const value=c.globalAlpha
-        const N=Math.ceil(5*r)
+        // Changing the count with the zoom re-seeded every arm.
+        const N=Math.ceil(5*radius)
         for(let k=0;k<N;k++) {
           const rho=r*(.12+.84*k/N)
           const phase=(kind===2?pitch*Math.log(rho/r+.12)+Math.PI*(k%2):k*5.18)+sprinkle()*.42
           const xx=Math.cos(phase)*rho
           const yy=Math.sin(phase)*rho
-          c.globalAlpha=value*(.22+.57*sprinkle())
-          if(kind!==1 || Math.abs(yy)>r*.18) dot(c,xx,yy,k/N<.3?'#ffd5a2':color)
+          c.globalAlpha=value*(.22+.57*sprinkle())*q
+          if(kind!==1 || Math.abs(yy)>r*.18){
+            c.fillStyle=k/N<.3?'#ffd5a2':color
+            c.fillRect(xx,yy,1,1)
+          }
         }
         c.restore()
       }

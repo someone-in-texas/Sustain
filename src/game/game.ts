@@ -10,12 +10,13 @@ import type { Settings } from './settings'
 import type { SoundCue, Cue, SoundState } from './sound'
 import type { Footprint, Mark, Trace } from './memory'
 import { bounceTimes, keyTimes, recordedNotes, record, rhythm, stepTimes, threads, track, wheelVisit } from './timeline'
-import { atTape, commitTake, contacts, intervals, listenTo, patternSize, prepare, tapping, writingNotes, type Take } from './tape'
+import { atTape, canFinish, commitTake, contacts, intervals, listenTo, notesLeft, patternSize, prepare, tapping, writingNotes, type Take } from './tape'
 import { type Device, hint, pitches, quotes, voiceName } from './story'
 import { drinkCues, pushTime, reachTime, sharing, sipStart, sipEnd, traySpot } from './drink'
 import { Glance, collarBeat } from './glance'
 import { Strings } from './strings'
 import { outing } from './outings'
+import { currentMemory, framing, pullback, sequence, type Sequence } from './sequence'
 
 export const still=():Axes=>({horizontal:0,vertical:0,travel:0})
 const fx:Partial<Record<SoundCue,string>>={
@@ -108,11 +109,18 @@ export class Game {
   private zoom?:Zoom
   // The first tap borrows the length of four bars. A real drag,
   // a sustained key or a second input belongs entirely to the player.
-  private glide?:{at:number;from:number;down:boolean;release?:number}
-  private settling?:{at:number;mark:Trace}
+  private glide?:{at:number;from:number;down:boolean}
+  private journey?:Sequence
+  private focusedAt=0
+  private get program(){return this.journey??=sequence(this.s.history)}
   get guiding(){return !!this.glide}
-  get selection(){return this.s.history.traces[this.s.selected]??this.settling?.mark}
-  get selectionLight(){return this.settling?1-ease((this.s.t-this.settling.at)/2.14):1}
+  get sequencing(){return this.s.sequenceTime>=0}
+  get browsing(){return outside(this.s)&&this.s.reached}
+  get selection(){return this.s.history.traces[this.s.selected]}
+  get camera(){
+    if(this.sequencing)return framing(this.program,this.s.sequenceTime)
+    if(this.selection)return {age:this.selection.age,amount:ease((this.s.t-this.focusedAt)/1.25)*ease((this.s.angle-.48)/.22)*ease((128-Math.abs(this.x))/118),light:1}
+  }
   private trainAt=-100
   private birdAt=Infinity
   private flightAt=Infinity
@@ -131,6 +139,20 @@ export class Game {
       state.selected=state.history.traces.findIndex(wheelVisit)
       if(state.selected>=0)state.voice=1
     }
+    if(this.sequencing&&this.selection)this.queueMoment(this.selection,true)
+    // Older visits saved after the turn predate the automatic journey.
+    // Keep an already reached galaxy free to explore. Resume a partial
+    // pullback from the closest point on the new camera path.
+    if(outside(state)&&!state.reached&&!this.sequencing){
+      if(state.mode==='wide'){
+        state.opened=true
+        state.angle=1
+        let t=0
+        while(t<38&&pullback(t,false)<state.scale)t+=1/60
+        state.sequenceTime=this.program.wide+t
+      }else if(state.angle===1)this.startSequence()
+      else state.opened=false
+    }
     if(state.mode==='chord'){
       this.pedal=!state.stopSound
       this.resonance=this.pedal?1:0
@@ -148,11 +170,17 @@ export class Game {
   get x(){return world(this.s.pos)}
   get place(){return outside(this.s)?'station':placeAt(this.x,this.s.inside)}
   get target(){return this.s.mode==='walk'?currentTarget(this.s):undefined}
-  get busy(){return ['exit','chord','foot','credits'].includes(this.s.mode)}
-  get canMove(){return walking(this.s)}
+  get busy(){return this.sequencing||['exit','chord','foot','credits'].includes(this.s.mode)}
+  get canMove(){return this.s.mode==='walk'||this.browsing}
   get stopped(){return this.speed===0}
   get shouldConfirm(){return this.benchChoice}
   get autoPattern(){return this.pattern.length>0}
+  // A note can ring under the menu. The tape and timed performances
+  // must stop with their picture, including any contact already queued.
+  get canPlayUnderMenu(){
+    return sideActions.has(this.s.mode)&&!this.preview&&!this.plan.length&&
+      !(this.s.mode==='piano'&&tapping(this.s))
+  }
   get pull(){return cap((this.s.t-this.s.pullAt)/1.08)}
   get unlocking(){return cap((this.s.t-this.s.lockAt)/.98)}
   get ice(){return cap((this.s.t-this.s.iceAt)/.88)}
@@ -178,6 +206,7 @@ export class Game {
     return {phase,age:s.age,part:s.part,t:s.t,seed:s.seed,place:this.place,sustain:this.pedal,walking:this.speed!==0,wind:this.wind,
       takingKnocks:mode==='piano' && tapping(s),preview:!!this.replay,previewUntil:this.replay?.until,
       memory:mode==='turn'&&s.selected>=0?this.memory:undefined,
+      waitingForStar:this.titleQuiet,sequenceT:this.sequencing?(mode==='wide'?s.sequenceTime-this.program.wide:s.sequenceTime):undefined,
       angle:s.angle,scale:s.scale,voice:s.voice,observer:s.history.whistle,stone:outside(s)?witnessedStone(s):undefined,
       focus:focusLevel(s.wheel),music,effects,mute,roomT:s.inside?s.roomT:undefined,lookT:this.look,codaT:s.mode==='coda'?s.modeT:undefined}
   }
@@ -215,7 +244,7 @@ export class Game {
     s.mode=mode
     s.modeT=0
     this.zoom=undefined
-    this.glide=this.settling=undefined
+    this.glide=undefined
     s.notice=silent()
     if(cut || mode==='foot'||mode==='turn')s.caption=silent()
     this.clearMotion()
@@ -378,8 +407,9 @@ export class Game {
   }
   finishPhrase() {
     const s=this.s
-    if(!writingNotes(s)||s.retaking||!recordedNotes(s.history))return
+    if(!canFinish(s)||s.retaking||this.preview)return
     s.history.kept=recordedNotes(s.history)
+    this.fullAt=s.t
     this.checkpoint++
   }
   private knock(at:number,played=false) {
@@ -550,7 +580,7 @@ export class Game {
         this.bench=true
         s.benchAt=s.t
         if(completed(s)) this.benchChoice=true
-        else this.say(quotes.wait[s.age])
+        else this.say(s.age===0&&!tapping(s)?notesLeft(s)+' at the piano before the train.':quotes.wait[s.age])
         break
       case 'motel':
         if(!s.keyLoose) {
@@ -651,21 +681,10 @@ export class Game {
   private toTask() {
     const s=this.s
     if(s.mode==='turn') {
-      this.plan=[]
-      s.caption=silent()
       this.recenter()
-      if(!s.opened) { this.rotate(1);return }
-      s.angle=1
-      s.scale=0
-      s.voice=voiceIds(s)[4]??3
-      s.part=5
-      s.chapterT=0
-      s.selected=-1
-      this.switch('wide')
-      this.voiceCue()
+      this.widen()
     } else if(s.mode==='wide') {
       this.recenter()
-      if(!s.reached){ this.rotate(1);return }
       s.angle=1
       s.scale=1
       s.age=0
@@ -706,6 +725,18 @@ export class Game {
       }
     }
   }
+  private widen() {
+    const s=this.s
+    this.plan=[]
+    s.angle=1
+    s.scale=0
+    s.voice=voiceIds(s)[4]??3
+    s.part=5
+    s.chapterT=0
+    s.selected=-1
+    this.switch('wide')
+    this.voiceCue()
+  }
   private recenter() {
     this.s.pos=position(0)
     this.clearMotion()
@@ -723,8 +754,8 @@ export class Game {
   }
   listen(voice:number) {
     const s=this.s
-    if(!outside(s)||!voiceIds(s).includes(voice))return
-    this.glide=this.settling=undefined
+    if(!this.browsing||!voiceIds(s).includes(voice))return
+    this.glide=undefined
     if(s.selected>=0)this.cut++
     // Once a listener acts on the hint, make room for the line they chose.
     s.notice=silent()
@@ -742,7 +773,7 @@ export class Game {
    * gesture she's making, then let a second touch recall another one. */
   remember(age:number) {
     const s=this.s
-    if(s.mode!=='turn'||s.angle<.5||this.busy||age<0||age>3)return
+    if(!this.browsing||s.mode!=='turn'||s.angle<.5||age<0||age>3)return
     const priority=['knock','focus',witnessedStone(s)??'rest','knock'][age]
     const seen=threads(s.history).map(q=>q.mark).filter(q=>q.age===age)
     if(!seen.length){this.listen(age);return}
@@ -750,16 +781,20 @@ export class Game {
     this.follow(seen[(seen.indexOf(s.history.traces[s.selected])+1)%seen.length])
   }
   follow(mark:Trace) {
-    this.glide=this.settling=undefined
+    if(!this.browsing)return
+    this.glide=undefined
     this.playMoment(mark)
   }
-  private playMoment(mark:Trace){
+  private playMoment(mark:Trace,elapsed=0){
     const s=this.s
     if(s.mode!=='turn')return
     const index=s.history.traces.indexOf(mark)
     if(index<0)return
+    if(!this.sequencing&&this.selection?.age!==mark.age){
+      this.focusedAt=s.t
+      if(s.selected>=0)this.cut++
+    }
     if(Math.abs(this.x)>5)this.recenter()
-    else if(s.selected>=0)this.cut++
     s.notice=silent()
     this.memory++
     s.selected=index
@@ -768,29 +803,93 @@ export class Game {
     s.voice=mark.age
     s.angle=Math.max(.72,s.angle)
     s.movedStar=s.opened=true
-    s.inspect=0
+    s.inspect=elapsed
     this.plan=[]
+    this.queueMoment(mark,false)
+    this.checkpoint++
+  }
+  private queueMoment(mark:Trace,resuming:boolean){
+    const s=this.s, start=s.t-s.inspect
+    // An interrupted playback keeps its place. A saved attack has already
+    // sounded, but any later notes in this phrase are still to come.
+    const cue=(type:SoundCue,options:Partial<Cue>={})=>{
+      if(!resuming)this.soundNow(type,{...options,t:start})
+    }
     if(mark.kind==='knock'){
       const beats=rhythm(s.history.knocks)
-      this.soundNow('knock',{knockIndex:0,knockTotal:beats.length})
-      for(let i=1;i<beats.length;i++)this.plan.push({t:s.t+beats[i],type:'knock',knockIndex:i,knockTotal:beats.length})
+      cue('knock',{knockIndex:0,knockTotal:beats.length})
+      for(let i=1;i<beats.length;i++)this.plan.push({t:start+beats[i],type:'knock',knockIndex:i,knockTotal:beats.length})
     } else if(mark.kind==='play') {
-      keyTimes(s.history,mark).forEach((q,i)=>this.plan.push({t:s.t+q.at,type:'note',key:q.key,firstNote:i===0}))
+      keyTimes(s.history,mark).forEach((q,i)=>this.plan.push({t:start+q.at,type:'note',key:q.key,firstNote:i===0}))
     } else if(mark.kind==='bounce') {
-      for(const at of bounceTimes(s.history,mark))this.plan.push({t:s.t+at,type:'bounce',gain:.72})
+      for(const at of bounceTimes(s.history,mark))this.plan.push({t:start+at,type:'bounce',gain:.72})
     } else if(mark.kind==='collar') {
-      this.plan.push({t:s.t+collarBeat,type:'collar',pan:mark.face*.29})
+      this.plan.push({t:start+collarBeat,type:'collar',pan:mark.face*.29})
     } else if(mark.kind==='reply'||mark.kind==='offer') {
-      this.soundNow(mark.kind)
-    } else if(mark.kind==='focus')this.soundNow('clear')
+      cue(mark.kind)
+    } else if(mark.kind==='focus')cue('clear')
     else if(mark.kind==='walk') {
       const contacts=stepTimes(s.history,mark)
-      for(const step of contacts)this.plan.push({t:s.t+step.at,type:'step',ground:step.ground,pan:step.pan,gain:.81,group:'path'})
+      for(const step of contacts)this.plan.push({t:start+step.at,type:'step',ground:step.ground,pan:step.pan,gain:.81,group:'path'})
       // A v1 or early v2 save knows its surface, but no individual times.
-      if(!contacts.length)this.soundNow('step',{ground:mark.place==='motel'?'carpet':trailAt(s.seed,mark.age,mark.x).ground})
+      if(!contacts.length)cue('step',{ground:mark.place==='motel'?'carpet':trailAt(s.seed,mark.age,mark.x).ground})
     }
-    else this.soundNow('trace',{strength:.42})
-    this.checkpoint++
+    else cue('trace',{strength:.42})
+    if(resuming)this.plan=this.plan.filter(q=>q.t>s.t)
+  }
+  get stops(){return this.browsing?this.program.stops:[]}
+  get currentStop(){
+    if(!this.browsing)return -1
+    const {platform,stops}=this.program
+    if(this.s.mode==='wide'){
+      let closest=platform
+      for(let i=platform+1;i<stops.length;i++){
+        if(Math.abs(stops[i].scale!-this.s.scale)<Math.abs((stops[closest].scale??0)-this.s.scale))closest=i
+      }
+      return closest
+    }
+    const active=stops.findIndex(q=>q.mark?this.selection===q.mark:!this.selection&&q.age===this.s.voice)
+    return active<0?platform:active
+  }
+  seek(index:number){
+    const s=this.s,q=this.stops[index]
+    if(!q)return
+    this.clearMotion()
+    this.zoom=undefined
+    s.pos=position(0)
+    s.notice=silent()
+    s.angle=1
+    if(q.scale!==undefined){
+      if(s.mode==='turn')this.widen()
+      this.cut++
+      this.setScale(q.scale)
+      this.checkpoint++
+      return
+    }
+    if(s.mode==='wide')this.back()
+    if(q.mark)this.follow(q.mark)
+    else if(q.age!==undefined)this.listen(q.age)
+    else {
+      // A voice without a gesture also has a stop. Leave that voice
+      // when the thumb returns to the whole platform.
+      if(s.selected>=0)this.back()
+      s.voice=this.program.memories.at(-1)?.mark.age??3
+      s.caption=silent()
+      this.checkpoint++
+    }
+  }
+  replayTurn(){
+    if(!this.browsing)return
+    const s=this.s
+    this.plan=[]
+    this.release(true)
+    s.pos=position(0)
+    s.part=4
+    s.chapterT=s.scale=s.angle=0
+    s.voice=3
+    s.movedStar=s.opened=s.reached=false
+    s.selected=-1
+    this.switch('turn',true)
   }
   private thread() {
     const s=this.s
@@ -844,10 +943,12 @@ export class Game {
     }
   }
   helpText(device:Device){
-    return this.guiding?'The sky will turn a little on its own. You can take over at any time.':
+    if(this.sequencing)return 'Your moments are playing in order. When the view settles, you can go back to any of them.'
+    return this.guiding?'Let the sky turn, or drag to turn it yourself.':
       hint(this.s,this.settings.toggle,device)
   }
   showHint(device:Device='keyboard'){
+    if(this.sequencing)return
     this.say(this.helpText(device),8)
     this.instruction=this.s.notice
   }
@@ -858,6 +959,7 @@ export class Game {
   }
   action(a:Action) {
     const s=this.s
+    if(this.sequencing)return
     if(a==='lift'){if(s.mode!=='chord' && !this.settings.toggle)this.release();return}
     if(a==='hint'){this.showHint();return}
     if((a==='again'||a==='act') && s.mode==='credits') {
@@ -868,6 +970,7 @@ export class Game {
     }
     if(s.mode==='foot' && (a==='pedal'||a==='assist')){this.lastPress();return}
     if(this.busy)return
+    if(s.mode==='turn'&&!s.reached&&a!=='act'&&a!=='near'&&a!=='far')return
     if(this.glide&&a!=='pedal'){
       this.glide=undefined
       if(a==='act')return
@@ -918,8 +1021,8 @@ export class Game {
       case 'duet':this.cast();break
       case 'walk':this.interact();break
       case 'turn':
-        if(this.titleQuiet&&!this.settings.reduced)this.beginTurn(false)
-        else if(s.angle<.5)this.rotate(.25)
+        if(!s.reached&&!this.settings.reduced)this.beginTurn(false)
+        else if(!s.reached||s.angle<.5)this.rotate(.25)
         else this.thread()
         break
       case 'wide':this.nextVoice();break
@@ -929,13 +1032,12 @@ export class Game {
     const s=this.s
     this.clearMotion()
     s.notice=silent()
-    this.orient(.018)
+    this.orient(Math.max(.018,s.angle))
     this.glide={at:s.t,from:s.angle,down}
     this.checkpoint++
   }
   private openYears(dt:number,axes:Axes){
     const {s,glide}=this
-    if(this.settling&&(this.settings.reduced||this.selectionLight===0))this.settling=undefined
     if(!glide)return false
     const held=axes.horizontal
     if(this.settings.reduced||axes.travel||axes.vertical||held&&(!glide.down||held<0||s.t-glide.at>.36)){
@@ -950,25 +1052,44 @@ export class Game {
     }
     glide.down=false
     const t=s.t-glide.at
-    if(glide.release===undefined){
-      this.orient(glide.from+(1-glide.from)*ease(t/passage.bars[4]))
-      if(t>=passage.bars[5]){
-        // Let the four parts meet before the cassette gets a turn. No
-        // stock notes, and no advance to another movement on a timer.
-        const first=s.history.traces.find(q=>q.age===0&&q.kind==='play')
-        if(!first){this.glide=undefined;return true}
-        this.playMoment(first)
-        const span=keyTimes(s.history,first).at(-1)?.at??0
-        glide.release=s.t+Math.max(3.1,span+1.62)
-      }
-    }else if(s.t>=glide.release){
-      const mark=s.history.traces[s.selected]
-      if(mark)this.settling={at:s.t,mark}
-      s.selected=-1
-      this.glide=undefined
+    this.orient(glide.from+(1-glide.from)*ease(t/passage.bars[4]))
+    return true
+  }
+  private startSequence(){
+    const s=this.s
+    this.glide=undefined
+    this.clearMotion()
+    this.release(true)
+    this.plan=[]
+    s.pos=position(0)
+    s.angle=1
+    s.opened=s.movedStar=true
+    s.selected=-1
+    s.notice=silent()
+    s.caption=silent()
+    s.sequenceTime=0
+    this.serial++
+    this.checkpoint++
+  }
+  private advanceSequence(dt:number){
+    const s=this.s,{memories,wide,end}=this.program
+    const t=s.sequenceTime+=dt
+    if(t<wide){
+      const q=memories[currentMemory(this.program,t)]
+      if(q&&q.mark!==this.selection)this.playMoment(q.mark,t-q.at)
+      return
+    }
+    if(s.mode==='turn')this.widen()
+    const scale=pullback(t-wide,this.settings.reduced)
+    if(this.settings.reduced&&scale!==s.scale)this.cut++
+    s.scale=scale
+    if(t>=end){
+      s.scale=1
+      s.reached=true
+      s.sequenceTime=-1
+      this.serial++
       this.checkpoint++
     }
-    return true
   }
   private orient(angle:number){
     const s=this.s
@@ -979,10 +1100,11 @@ export class Game {
       this.plan=[]
     }
     s.angle=cap(angle)
-    if(s.angle>.68&&!s.opened){s.opened=true;s.notice=silent();this.checkpoint++}
+    if(!s.reached&&s.angle===1)this.startSequence()
     if(s.selected<0)s.voice=cap(Math.floor((1-s.angle)*4),0,3)
   }
   firstTurn(direction:number,magnifier=false) {
+    if(this.sequencing)return
     if(this.titleQuiet&&direction>0&&!this.settings.reduced){this.beginTurn(true);return}
     // A tap of a magnifier visits the next scale. Holding the button
     // continues the journey. A drag or the stick can still stop between.
@@ -1003,7 +1125,7 @@ export class Game {
   }
   rotate(amount:number) {
     const s=this.s
-    if(!Number.isFinite(amount)||amount===0)return
+    if(this.sequencing||!Number.isFinite(amount)||amount===0)return
     if(s.mode==='scope'){
       const before=s.wheel
       s.wheel=cap(s.wheel+amount)
@@ -1030,10 +1152,9 @@ export class Game {
   private setScale(value:number){
     const s=this.s
     s.scale=cap(value)
-    if(s.scale>.95 && !s.reached){s.reached=true;s.notice=silent();this.checkpoint++}
   }
   walkTo(x:number,id?:Target,turnTo?:1|-1) {
-    if(this.s.retaking||!Number.isFinite(x)||!(sideActions.has(this.s.mode)||outside(this.s)))return
+    if(this.s.retaking||!Number.isFinite(x)||!(sideActions.has(this.s.mode)||this.browsing))return
     if(this.s.mode!=='walk'&&!outside(this.s))this.back()
     this.glide=undefined
     this.auto=0
@@ -1284,7 +1405,10 @@ export class Game {
     if(this.pedal&&previous-this.lookAt<=viewerHold&&s.t-this.lookAt>3.95)this.lookAt=s.t-3.95
     if(s.part<4||outside(s))s.history.elapsed[s.part]+=dt
     this.resonance+=((this.pedal?1:0)-this.resonance)*(1-Math.exp(-dt*(this.pedal?14:1.6)))
-    if(s.mode==='scope' || outside(s)){
+    const playingSequence=this.sequencing
+    if(outside(s))s.inspect+=dt
+    if(playingSequence)this.advanceSequence(dt)
+    else if(s.mode==='scope' || outside(s)){
       const turn=axes.horizontal
       const zoom=this.zoom
       if(this.titleQuiet&&turn>0&&!this.settings.reduced)this.beginTurn(true)
@@ -1300,8 +1424,7 @@ export class Game {
       }
       this.walkingKey=turn!==0
     }
-    if(outside(s))s.inspect+=dt
-    if(sideActions.has(s.mode)||outside(s))this.move(dt,axes)
+    if(sideActions.has(s.mode)||this.browsing&&!playingSequence)this.move(dt,axes)
     else if (s.part<4 && s.mode!=='exit')track(s.history,s.age,'station',s.t-dt,dt,this.x,this.x,1,'sit')
     if(s.mode==='walk'&&this.place==='trail'){
       // A page reload at her post is the same visit. Let the two of

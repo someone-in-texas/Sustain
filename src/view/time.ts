@@ -217,28 +217,21 @@ export function drawTime(ctx: Ctx, s: Beyond & Light, empty: HTMLCanvasElement,c
     }
     const strength=attention(s)
     if(s.selected && !strength)s={...s,selected:undefined}
-    const mark=s.selected
-    // Reduced motion keeps the full rail fixed. Only the selected artifact
-    // and the light at the hand change when moving between inscriptions.
-    const emphasis = s.reduced ? 0 : smooth(0,1,s.inspect)*strength
+    // The framing belongs to an age, independently of the inscription.
+    // Keep the rail still while several keepsakes pass over the same hand.
+    const age=s.camera?.age??s.selected?.age
+    const emphasis=s.reduced?0:s.camera?.amount??smooth(0,1,s.inspect)*strength
     let source:Point
-    if (mark && emphasis>0) {
-      const k=stage.keys(mark.age)
-      const rabbit=mark.kind==='bounce'
-      // Keep the little toy on the clear side of the lower buttons, with
-      // the arc above it passing between the two groups of top controls.
-      const offset=(k.x+s.distance-320)*(rabbit && mark.age===0 ? .16 : .47)*emphasis
+    if (age!==undefined && emphasis>0) {
+      const k=stage.keys(age)
+      const offset=(k.x+s.distance-320)*.41*emphasis
       stage.set(s.angle,s.distance+offset,s.reduced)
       const b=exposure??=layer()
       const site=station(b,s,stage,contacts)
-      const nearRoof=rabbit || mark.kind==='focus'
-      const factor=1+emphasis*(rabbit ? .11 : mark.age>=2 || mark.kind==='walk' ? .125 : .24)
-      const anchor=stage.keys(mark.age)
-      // A walk can put the selected gesture just outside the crop before
-      // attention has faded. Keep the enlargement covering both edges.
+      const factor=1+emphasis*.17
+      const anchor=stage.keys(age)
       const x=clamp(anchor.x,0,640)
-      // Keep a little night sky above the roofline even at maximum zoom.
-      const y=nearRoof ? 49 : mark.age>=2 ? 153 : 109
+      const y=93
       const left=x*(1-factor),top=y*(1-factor)
       ctx.drawImage(b.canvas,left,top,640*factor,360*factor)
       const enlarge=(pt:Point)=>({x:left+pt.x*factor,y:top+pt.y*factor})

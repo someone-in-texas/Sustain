@@ -89,6 +89,7 @@ test('each visit to a selected moment owns its pending contacts, including a rep
   g.key(2)
   g.drain()
   g.s.mode='turn'
+  g.s.reached=true
   g.s.part=4
   g.s.age=3
   const rhythm=g.s.history.traces.find(q=>q.kind==='knock')!
@@ -160,6 +161,7 @@ test('the whole re-recorded phrase survives fast repetitions on the tape and in 
   check('piano',g.drain().filter(q=>q.preview))
   g.stopPreview()
   g.s.mode='turn'
+  g.s.reached=true
   g.s.part=4
   g.s.age=3
   g.follow(mark)

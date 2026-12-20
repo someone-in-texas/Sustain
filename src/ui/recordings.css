@@ -17,6 +17,12 @@
   width:0;height:0;border-block:.35em solid transparent;border-left:.58em solid currentColor
 }
 .my-tape:is(:hover,:focus){background-color:#3a2239}
+.top .stop-take{padding-inline:.72em;color:var(--brass);font-size:clamp(.9rem,1vw,1.15rem)}
+.stop-take span::before{content:'';display:inline-block;background:#ff9877;width:.62em;height:.62em;margin-right:.48em}
+@media(max-width:560px),(max-width:39em){
+  .top .stop-take{position:absolute;left:max(var(--inset),env(safe-area-inset-left));top:calc(100% + 6px);min-height:38px}
+  .pad .top .stop-take kbd{display:inline-block}
+}
 .record-label{
   display:flex;align-items:center;justify-content:space-between;gap:.8rem;min-width:0;
   margin-top:.23rem;padding:.34rem .86rem;border-block:1px solid #efb97243;

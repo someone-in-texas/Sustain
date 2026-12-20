@@ -78,6 +78,8 @@ export function restore(input:unknown):State|null {
       among(q.by,['friend','self'])&&typeof q.held==='boolean')) return null
   if(!numbers(v.heardMoments,MAX_TRACES)||!v.heardMoments.every(i=>validInt(i,0,v.history.traces.length-1))||
     !numbers(v.heardVoices,6)||!v.heardVoices.every(i=>validInt(i,0,5)))return null
+  if(v.sequenceTime!==-1&&(!validNumber(v.sequenceTime,0,v.t+.001)||v.reached||
+    !v.opened||v.angle!==1||(v.mode!=='turn'&&v.mode!=='wide')))return null
   if(!validInt(v.selected,-1,v.history.traces.length-1)||(v.mode!=='coda'&&v.modeT>v.t+.001)||v.roomT>v.t+.001||
     v.chapterT>v.t+.001||(v.taps.length>0&&!v.tape)||(v.noteCount>0&&v.taps.length!==v.tapCount)||
     (v.onBed&&(v.inside!=='motel'||v.mode!=='walk'))||(v.onBench&&(v.inside!==null||v.mode!=='walk'))||

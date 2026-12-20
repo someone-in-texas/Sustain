@@ -5,12 +5,13 @@ import type { Settings } from '../game/settings'
 import { canShorten, completed, currentTarget, inFocus, outside, voiceIds, witnessedStone } from '../game/state'
 import { type Device, backLabel, nextLabel, intent, voiceName } from '../game/story'
 import { threads } from '../game/timeline'
-import { atTape, tapping } from '../game/tape'
+import { atTape, canFinish, notesLeft, tapping } from '../game/tape'
 import { sleeve, takePanel } from './recordings'
 import { outing } from '../game/outings'
 export type Page = 'cassette' | 'pause' | 'settings' | 'confirm' | 'controls' | 'bench' | 'traces' | 'resume' | 'take' | 'leave' | 'replay' | 'elsewhere'
 export type { Device }
 const glyph = {
+  list:'<path d="M8 5h13M8 12h13M8 19h13"/><path stroke-width="3" d="M3 5h.1M3 12h.1M3 19h.1"/>',
   cassette:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 19l2-4h10l2 4M9 10h6"/><circle cx="8" cy="10" r="2"/><circle cx="16" cy="10" r="2"/>',
   pause:'<path stroke-width="3" d="M8 5v14m8-14v14"/>',
   help:'<path d="M7.5 8a4.5 4.5 0 1 1 7.1 3.6C13 12.7 12 13.6 12 15"/><path stroke-width="3" d="M12 19h.01"/>',
@@ -45,28 +46,30 @@ export function controlGuide(device:Device,g:Game) {
       add(pointer?'Drag sideways':pad?'Stick left or right':'← →',
         mode==='scope'?'Turn the wheel':mode==='turn'?'Turn the sky':'Zoom in or out')
     }
-    if(!g.titleQuiet){
+    if(g.browsing)add(pointer?'Time slider':pad?'D-pad ← →':'[ and ]','Revisit moments')
+    if(!late||g.browsing){
       if(mode==='walk'||late){
         const walk=late?(pad?'Stick up or down':touch?'‹ ›':'A D or ↑ ↓')
           :pad?'Stick or D-pad':touch?'Tap a spot or ‹ ›':mouse?'Click a spot or use ← →':'← → or A D'
         add(walk,'Walk')
       }
       if(play){
-        add(pointer?(mouse?'Click a key or use 1–8':'Tap a key'):pad?'D-pad ↑ ↓ or right stick':'1–8',pad?'Choose a note':'Play your own notes')
+        add(pointer?(mouse?'Click a key or use 1–8':'Tap a key'):pad?'D-pad ← → or right stick':'1–8',pad?'Choose a note':'Play your own notes')
         if(pad)add('Press right stick','Return to the tune')
         add(pointer?'Next note':pad?'A':'E or Enter',pad?'Play a note':'Follow the tune')
-      } else if(g.guiding)add(pointer?'Look around':pad?'A':'E or Enter','Take over the turn')
+      }
       else if(intent(s))add(pointer?'Gold button':pad?'A':'E or Enter',intent(s))
       const assist=mode==='scope'&&!(pad?s.focused:inFocus(s))?'Focus for me':mode==='piano'&&s.age===0&&!play&&g.contacts.length<g.patternSize?'Tap for me':''
+      if(canFinish(s)&&!g.preview)add(pointer?'Stop recording':pad?'Y':'S',s.retaking?'Check this take':pointer?'Keep this tune':'Stop recording')
       if(atTape(s)&&!g.autoPattern&&!s.retaking)add(pointer?'My tape':pad?'X · My tape':'T','Listen or record again')
       if(assist&&!pointer&&!(pad&&s.retaking))add(pad?'X then A':'F',assist)
       const back=g.guiding?'':backLabel(s)
       if(back){
         const effect=s.retaking?'Listen to this take':mode==='piano'?'Explore when you like':mode==='scope'?'Leave the eyepiece':
-          mode==='duet'?'Walk along the shore':mode==='wide'?'Return to the platform':
+          mode==='duet'?'Walk along the shore':mode==='wide'?'To the platform':
           late?'Stop replaying':'Leave the room'
         if(s.retaking)add(pointer?back:pad?'B or X':'T, Q or C',pointer?effect:back)
-        else add(pointer?back:pad?'B':late?'Q':'Q or ↓',pointer?effect:back)
+        else add(pointer?back:pad?'B':late?'Q':'Q or ↓',pad&&mode==='piano'?'Stand up, then use the stick to walk':pointer?effect:back)
       }
       const sound=mode==='piano'?'Let the notes ring':mode==='duet'?'Keep the ripples bright':
         mode==='scope'?'Draw star trails':s.inside==='motel'?'Let the ice ring':
@@ -96,7 +99,7 @@ function openingGuide(device:Device,restored:boolean){
   const touch=device==='touch', mouse=device==='mouse'
   const press=touch?'Tap':mouse?'Click':'Press'
   const action=touch||mouse?'Continue':device==='pad'?'A':'Enter'
-  if(restored)return '<p>'+press+' '+action+' to pick up where you left off.</p>'
+  if(restored)return '<p>'+press+' '+action+' to pick up where you left off. Choose New playthrough to start again. You’ll be asked before your walk is replaced.</p>'
   const walk=touch||mouse?press+' the platform, then choose Stand up.':press+(device==='pad'?' B':' Q')+' to stand up.'
   const tape=touch||mouse?press+' the recorder on the piano.':press+(device==='pad'?' A':' E')+' to start the tape.'
   return '<p class="recorder">'+tape+' Knock five times on the wood. My tape lets you listen back or try again.</p>'+
@@ -104,7 +107,7 @@ function openingGuide(device:Device,restored:boolean){
 }
 export function menu(page:Page,g:Game,device:Device,storage:boolean,first:State|false|null,started=true,restored=false,latest?:State) {
   const s=g.s,st=g.settings
-  const close=btn('dismiss','Resume','primary')
+  const close=btn('dismiss',!started&&restored?'Back to title':'Resume','primary')
   const safe=storage?'':'<p>Saving is unavailable. Keep this tab open to continue playing.</p>'
   const trip=outing(s)
   const leaving=outside(s)?s.mode==='wide'&&s.reached:completed(s)
@@ -127,6 +130,7 @@ export function menu(page:Page,g:Game,device:Device,storage:boolean,first:State|
         '. Choose <em>Visit again</em> at the credits to hear it.':'')+'</p>'+
       btn('dismiss','Keep this walk','primary')+btn('reset','Start a new walk')
     case 'controls':
+      if(g.sequencing)return title('How to play')+'<p>'+g.helpText(device)+'</p>'+close+config
       if(!started)return title('How to play')+openingGuide(device,restored)+close+config
       if(s.mode==='credits')return title('How to play')+'<p>Choose Visit again to turn the sky and listen to this walk. Start over takes you back to the first afternoon.</p>'+close+config
       if(s.mode==='chord')return title('How to play')+'<p>Let the chord ring. The tape will stop on its own.</p>'+close+config
@@ -171,7 +175,7 @@ export function menu(page:Page,g:Game,device:Device,storage:boolean,first:State|
           s.voice===i?'aria-current="true"':i===other?'aria-description="Bring this part forward"':'')).join('')+'</div>'
         return title(turn?'On the platform':'Listen')+proceed+
           (turn?btn('traces','Find a moment',explore?'beckon':''):voices())+
-          center+btn('dismiss','Stay here','bare')
+          center+btn('replayTurn','Replay from the star')+btn('dismiss','Stay here','bare')
       }
       if(s.mode==='echo'||s.mode==='coda')return title('At the piano')+btn('dismiss','Keep listening','primary')+(s.mode==='coda'||canShorten(s)?btn('next',nextLabel(s)):'')
       // X then A is also the shortcut on a side trip to the eyepiece.
@@ -182,7 +186,7 @@ export function menu(page:Page,g:Game,device:Device,storage:boolean,first:State|
         return btn('go/'+id,miniature(id)+'<span>'+label+'</span>'+(device==='keyboard'&&id==='station'?keytag('R'):''),
           light?'beckon':'',light?'aria-description="Another stop. '+trip.action+'."':'')
       }
-      const firstAction=task?btn('assist',s.mode==='scope'?'Focus for me':tapping(s)?'Tap for me':'Play the first note','primary'):proceed
+      const firstAction=task?btn('assist',s.mode==='scope'?'Focus for me':tapping(s)?'Tap for me':'Play the next note','primary'):proceed
       return '<h2 class="j-card" id="heading"><span>Bellweather</span></h2>'+safe+
         '<div class="transport">'+firstAction+btn('dismiss','Stay here','bare')+
         (atTape(s)&&!g.autoPattern?btn('take',icon('cassette')+' My tape'+(device==='keyboard'?keytag('T'):''),'record-button'):'')+'</div>'+

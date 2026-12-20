@@ -38,6 +38,7 @@ export interface Beyond {
   travel: number           // signed current speed
   voice: number            // selected 0..3 age, 4 observer, 5 companion
   selected?: Trace         // chosen event at any time
+  camera?: {age:number;amount:number}
   selectionLight?: number  // rise of light and return to the full platform
   inspect: number          // seconds elapsed since selection
   mode: 'turn' | 'wide'

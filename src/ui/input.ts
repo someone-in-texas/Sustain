@@ -1,5 +1,5 @@
 import { cap, outside } from '../game/state'
-import { atTape, tapping } from '../game/tape'
+import { atTape, canFinish, tapping } from '../game/tape'
 import { pedalHit, walkingHit } from './pick'
 import { still } from '../game/game'
 import type { Axes } from '../game/state'
@@ -23,7 +23,7 @@ export interface Host {
 const keyMap:Record<string,string>={
   ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'up',KeyA:'walkLeft',KeyD:'walkRight',
   KeyW:'auto',KeyE:'act',Enter:'act',NumpadEnter:'act',Space:'pedal',KeyQ:'back',Escape:'pause',
-  KeyC:'cassette',KeyT:'take',KeyH:'hint',KeyM:'mute',KeyR:'home',KeyF:'assist',
+  BracketLeft:'earlier',BracketRight:'later',KeyC:'cassette',KeyT:'take',KeyH:'hint',KeyM:'mute',KeyR:'home',KeyF:'assist',
 }
 const direction=new Set(['left','right','turnLeft','turnRight','walkLeft','walkRight','up','down'])
 const mapStick=(v=0)=>Math.abs(v)<.22?0:Math.sign(v)*cap((Math.abs(v)-.22)/.78)
@@ -111,6 +111,13 @@ export class Input {
         }
       }
     })
+    document.addEventListener('change',event=>{
+      const el=event.target
+      if(el instanceof HTMLInputElement&&el.id==='timeline'&&gameEvent(event)){
+        host.sync(performance.now())
+        host.run('seek/'+el.value)
+      }
+    })
     window.addEventListener('gamepaddisconnected',e=>{
       if(e.gamepad.index===this.padIndex){this.padIndex=-1;this.releasePad();this.host.device='keyboard'}
     })
@@ -119,7 +126,17 @@ export class Input {
     this.host.sync(performance.now())
     if(device!=='pad')this.padNote=-1
     this.host.device=device
-    if(cmd!=='pause'&&cmd!=='mute')this.host.start()
+    if(!this.atTitle&&cmd!=='pause'&&cmd!=='mute')this.host.start()
+  }
+  private get atTitle(){return this.host.restored&&!this.host.started}
+  private chooseTitle(){
+    const selected=document.activeElement?.closest<HTMLButtonElement>('#hud .actions button')
+    this.host.run(selected?.dataset.cmd??'begin')
+  }
+  private titleDirection(v:number){
+    const choices=document.querySelectorAll<HTMLButtonElement>('#hud .actions button')
+    const next=document.activeElement===choices[1]?0:document.activeElement===choices[0]||v>0?1:0
+    choices[next]?.focus({preventScroll:true})
   }
   reset(preservePedal=false){
     const pedal=[...this.held.values()].includes('pedal')
@@ -186,7 +203,7 @@ export class Input {
     if(e.code==='Tab') {
       // Even where Tab skips native buttons, let visitors move from the
       // canvas through every control. At either end the browser takes over.
-      const row=[h.renderer.canvas,...document.querySelectorAll<HTMLButtonElement>('#hud button:enabled')]
+      const row=[h.renderer.canvas,...document.querySelectorAll<HTMLElement>('#hud button:enabled,#hud input:enabled')]
         .filter(el=>el.getClientRects().length!==0)
       const current=row.findIndex(el=>el===document.activeElement)
       if(current>=0){
@@ -200,8 +217,9 @@ export class Input {
       }
       return
     }
-    if(e.shiftKey)return
-    const cmd=keyMap[e.code]??(/^Digit[1-8]$/.test(e.code)?'key/'+(Number(e.code.at(-1))-1):'')
+    if(e.shiftKey||e.target instanceof HTMLInputElement&&e.target.id==='timeline'&&arrows[e.code])return
+    const cmd=e.code==='KeyS'&&canFinish(h.game.s)&&!h.dialog.open?'finishPhrase':
+      keyMap[e.code]??(/^Digit[1-8]$/.test(e.code)?'key/'+(Number(e.code.at(-1))-1):'')
     if(!cmd||cmd==='take'&&!atTape(h.game.s))return
     if(h.dialog.open) {
       if(e.repeat&&(cmd==='act'||cmd==='pedal')){e.preventDefault();return}
@@ -227,9 +245,13 @@ export class Input {
     if((e.target as HTMLElement)?.closest('button,input,select,textarea,[contenteditable=true]') && ['Space','Enter','NumpadEnter'].includes(e.code))return
     e.preventDefault()
     if(e.repeat)return
-    const resume=!h.started&&h.restored&&cmd==='act'
     this.begin('keyboard',cmd)
-    if(resume){h.run('begin');return}
+    if(this.atTitle){
+      if(arrows[e.code])this.titleDirection(arrows[e.code])
+      else if(cmd==='act')this.chooseTitle()
+      else if(cmd==='pause'||cmd==='mute')h.run(cmd)
+      return
+    }
     this.press('k'+e.code,cmd)
   }
   private keyup=(e:KeyboardEvent)=>{
@@ -241,6 +263,7 @@ export class Input {
     const h=this.host
     if(e.button!==0||h.dialog.open||!gameEvent(e))return
     const el=e.target as HTMLElement
+    if(el.id==='timeline')return
     const cmd=el.closest<HTMLButtonElement>('button')?.dataset.cmd
     const canvas=h.renderer.canvas
     if(!cmd&&el!==canvas)return
@@ -259,7 +282,7 @@ export class Input {
     const y=(e.clientY-rect.top)*360/rect.height
     if(!began){
       // Let a first touch on the recorder or keyboard mean the same as E.
-      // A returning player can always wake the scene without taking an action.
+      // The returning title has two explicit, separate choices.
       if(!h.restored && h.game.s.mode==='piano' && x>=138&&x<=268&&y>=120&&y<=230)h.game.action('act')
       h.flush()
       return
@@ -271,7 +294,7 @@ export class Input {
     }
     // Save the person or line beneath the fingertip while it is still
     // there, even when a hands-free walk continues under a held touch.
-    const part=outside(h.game.s)&&h.game.s.angle>=.5?
+    const part=h.game.browsing&&h.game.s.angle>=.5?
       h.renderer.listeners.at(x,y,e.pointerType==='mouse'?10:cap(18*640/rect.width,15,32)):undefined
     this.touches.set(e.pointerId,{x,y,last:x,moved:false,at:performance.now(),star:cmd==='turnForward',part})
     if(h.game.s.mode==='piano'){
@@ -286,12 +309,12 @@ export class Input {
   }
   private pointermove=(e:PointerEvent)=>{
     const p=this.touches.get(e.pointerId),h=this.host
-    if(!p && e.pointerType==='mouse' && e.target===h.renderer.canvas){
+    if(!p && !this.atTitle && e.pointerType==='mouse' && e.target===h.renderer.canvas){
       const r=h.renderer.canvas.getBoundingClientRect()
       const x=(e.clientX-r.left)*640/r.width,y=(e.clientY-r.top)*360/r.height
       const s=h.game.s
       if(outside(s)){
-        const part=s.angle<.5?undefined:h.renderer.listeners.at(x,y,10)
+        const part=!h.game.browsing||s.angle<.5?undefined:h.renderer.listeners.at(x,y,10)
         h.renderer.canvas.classList.toggle('on-part',part!==undefined)
       }else if(s.mode==='walk'||s.mode==='foot'){
         const a=h.renderer.stagePoint(x,y)
@@ -338,6 +361,7 @@ export class Input {
     this.touches.delete(e.pointerId)
     if(!p||e.type==='pointercancel'||p.moved||h.dialog.open)return
     const g=h.game
+    if(g.sequencing){h.run('pause');return}
     if(p.star&&g.titleQuiet){h.run('turnForward');return}
     const {x,y}=h.renderer.stagePoint(p.x,p.y)
     if(g.s.mode==='walk'){
@@ -356,7 +380,7 @@ export class Input {
   }
   get axes():Axes{
     const {s}=this.game
-    if(this.host.dialog.open)return still()
+    if(this.host.dialog.open||this.game.sequencing)return still()
     const keys=new Set(this.held.values())
     const axis=(a:string,b:string)=>Number(keys.has(b))-Number(keys.has(a))
     const turn=axis('turnLeft','turnRight')
@@ -366,7 +390,8 @@ export class Input {
     const late=outside(s)
     const arrows=this.host.device==='touch'&&late
     const scope=s.mode==='scope'
-    const padX=this.analog.x
+    // The action button can sit her down during the very same poll.
+    const padX=s.mode==='piano'?0:this.analog.x
     return {
       horizontal:cap(turn+(arrows?0:move)+(scope?walking:0)+padX,-1,1),
       travel:scope?0:cap(walking+(arrows?move:0),-1,1),
@@ -416,16 +441,25 @@ export class Input {
         }
         this.menuVector=v
       }
+    } else if(this.atTitle){
+      if(x||y||down.some(Boolean))h.device='pad'
+      const v=y<-.45?-1:y>.45?1:x<-.45?-2:x>.45?2:0
+      if(press(9))h.run('pause')
+      else if(press(0)){this.chooseTitle();this.reset(true)}
+      else if(v&&v!==this.menuVector)this.titleDirection(v)
+      this.menuVector=v
     } else {
-      const resume=!h.started&&h.restored&&press(0)
       if(x||y||down.some(Boolean)){h.device='pad';if(!press(9))h.start()}
-      if(resume){h.run('begin');this.padKeys=down;return}
-      this.analog={x,y}
       const {s}=h.game
-      const playable=h.started&&s.mode==='piano'&&!tapping(s)
+      // B gets up. A held direction, even across the fifth knock, never
+      // carries her off the bench or into a walk as she stands.
+      const seated=s.mode==='piano'
+      this.analog={x:h.game.browsing?mapStick(p.axes[0]):x,y}
+      if(h.game.browsing&&(press(14)||press(15)))h.run(press(14)?'earlier':'later')
+      const playable=h.started&&seated&&!tapping(s)
       if(!playable)this.padNote=-1
       else {
-        const change=Number(press(12))-Number(press(13))||step
+        const change=Number(press(15))-Number(press(14))||Number(press(12))-Number(press(13))||step
         if(change||press(11)){
           h.device='pad'
           this.padNote=press(11)?-1:(this.padNote+1+change+9)%9-1
@@ -434,9 +468,14 @@ export class Input {
       }
       for(const [key,cmd] of Object.entries(padCommands)){
         const i=Number(key)
+        if(seated&&cmd==='auto'){
+          if(press(i)&&canFinish(s))h.run('finishPhrase')
+          continue
+        }
         if(press(i))this.press('g'+i,i===0&&playable&&this.padNote>=0?'key/'+this.padNote:cmd)
         else if(!down[i]&&this.padKeys[i])this.release('g'+i)
       }
+      if(seated&&h.game.s.mode==='walk')this.reset()
     }
     this.padKeys=down
   }

@@ -16,15 +16,18 @@ If the game is already in **MyCartridges**, use **All Games → Refresh Library*
 
 Tap **A** five times on the wood. Leave a little space between the taps if you like. The recorder keeps the pauses. You can listen back or try again with **X → My tape**.
 
+Play at least eight notes before taking the train. Press **Y** to stop recording at that point or play on. The tape holds 24 notes. **B** gets you up from the piano before you walk.
+
 | On the controller | In the game |
 | --- | --- |
-| Left stick or D-pad | Walk, turn, or choose an item in a menu |
+| Left stick or D-pad | Walk after standing up, turn, or choose an item in a menu |
 | A | Use the object nearby, play a note, or confirm |
 | B | Stand up, step away, or close a menu |
 | X | Open the cassette |
-| Y | Start or stop walking hands-free |
+| Y | Stop recording after eight notes, or start and stop walking hands-free while standing |
+| D-pad ← → | Move between moments when the time slider appears |
 | Shoulder or trigger | Hold the sustain pedal |
-| Right stick sideways or D-pad up and down | Choose a piano key |
+| D-pad ← → | Choose a piano key while seated. Up and down or the right stick work too. |
 | Press the right stick | Return to the tune |
 | Press the left stick | Get a hint |
 | Menu or + | Pause, change settings, or manage controllers |
@@ -34,7 +37,7 @@ Use the letters printed on a Switch-style controller. The [keyboard and pointer 
 
 On supported controllers you can feel the knocks, the pedal and the train. **Pause → Settings → Controller rumble** changes this independently of the sound. Rumble starts off with reduced motion and stays optional. The game works without a vibration motor.
 
-Progress saves automatically. Return from Home and choose **Resume**, or choose **Continue** after closing and reopening the game.
+Progress saves automatically. Return from Home and choose **Resume**, or choose **Continue** after closing and reopening the game. Use the D-pad and A to choose **New playthrough** on the title screen. You’ll be asked before your save is replaced.
 
 ## Rebuild the cartridge
 

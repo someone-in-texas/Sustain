@@ -51,7 +51,15 @@ kbd{display:inline-block;flex-shrink:0;padding:.19em .38em;min-width:1.62em;font
 .notes.controller button{align-items:center;font-weight:600;padding:0}
 .notes.controller button.aimed{outline:3px solid #952342;outline-offset:-4px;color:#4e0e28}
 .notes.controller button.aimed::after{content:"";position:absolute;inset:auto auto 5px;width:8px;height:4px;background:#952342}
-@media(max-width:max(990px,45em)){.walkkey.note-choice{display:none}}
+.walkkey.note-choice{gap:.35em;padding:.44em .55em}
+.pad:is(.opening,.piano) .strip :is(.back-btn,.gold) kbd{display:inline-block}
+@media(orientation:landscape) and (max-width:max(1100px,67em)){
+  .strip:has(.notes.controller) .extras{position:static;transform:none;flex:1;min-width:0}
+  .walkkey.note-choice{font-size:min(.88rem,2.1vw);flex-direction:column;gap:.1em;padding:.12em .4em}
+}
+@media(orientation:landscape) and (max-width:650px){
+  .strip:has(.notes.controller) .extras{position:absolute;left:50%;transform:translateX(-50%)}
+}
 .dots{border-radius:6px;display:flex;gap:7px;padding:13px 14px;background:var(--deep)}
 .dots i{width:10px;height:10px;border:1px solid #ffdb91;border-radius:50%}
 .dots i.filled{background:var(--brass);box-shadow:0 0 7px #ffc456}
@@ -83,6 +91,11 @@ button.star-gesture{position:absolute;cursor:grab;left:calc(var(--star-x,78%) - 
 dialog{pointer-events:auto;padding:1.65rem clamp(1.1rem,3vw,2.15rem) 1.8rem;max-width:min(92vw,30rem);width:100%;max-height:calc(100dvh - 1.8rem);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;background:linear-gradient(#271a32,#171224);border:1px solid #c39769;border-radius:12px;box-shadow:0 10px 50px #0603159e,inset 0 0 0 4px #211629,inset 0 0 0 5px #efb97225;color:#ffeacd;scrollbar-width:thin}
 dialog::backdrop{background:#100c20a8;backdrop-filter:blur(2px)}
 dialog[open]{display:grid;gap:.65rem}
+@keyframes menu-in{from{opacity:0}to{opacity:1}}
+body:not(.calm,.high) dialog.soft[open],
+body:not(.calm,.high) dialog.soft[open]::backdrop{
+  animation:menu-in .9s cubic-bezier(.2,.66,.3,1) both
+}
 dialog button{width:100%;min-height:44px;font-size:1rem;padding:.72rem;touch-action:pan-y}
 dialog h2{font:normal 2rem/1.16 var(--title);text-align:center;margin:0 0 .32rem}
 dialog p{margin:0 auto .3rem;line-height:1.5;text-align:center;text-wrap:pretty}
@@ -376,6 +389,7 @@ dialog .stops{gap:.56rem;grid-template-columns:repeat(2,minmax(0,1fr))}
   }
   dialog:has(.parts) h2{margin:0;align-self:center;font-size:1.55rem}
   dialog:has(.parts)>button{font-size:.96rem;line-height:1.11;padding:.16em .22em}
+  dialog:has(.parts)>button[data-cmd=replayTurn]{font-size:min(.96rem,3.85vw)}
   dialog .parts,dialog .parts+.bare{grid-column:1/-1}
   dialog .parts{gap:6px 8px}
   dialog .parts button{padding:.27em .47em}
@@ -751,14 +765,10 @@ body:not(.high) dialog button.departure:focus{outline:2px solid #d7bfa9;outline-
 body.touch:not(.high) dialog button.departure:focus:not(:focus-visible){outline:none}
 body.touch:not(.high) dialog button.departure:focus-visible{outline-offset:-2px;outline-color:#beb0aa}
 
-/* Keep the upper rail clear while the sky first turns. The visitor
-   can always turn directly, hold a direction, or choose Look around. */
-body.following:not(.high,.resting) #hud .top:not(:hover,:focus-within){opacity:.32}
-body.following:not(.high,.resting) #hud .strip:not(:hover,:focus-within){opacity:.63}
-body.following:not(.high,.resting) #hud .strip:not(:hover,:focus-within) .start{opacity:.57}
-body.returning #hud .strip,body.returning #hud .top{animation:reappear 2.62s ease both}
+body.following canvas{cursor:default}
+body.returning #hud .strip,body.returning #hud .top{animation:reappear 1.5s ease both}
 body.returning #hud .top{--to-opacity:.84}
-@keyframes reappear{0%,44%{opacity:.14}100%{opacity:var(--to-opacity,1)}}
+@keyframes reappear{0%{opacity:0}100%{opacity:var(--to-opacity,1)}}
 @media(orientation:landscape) and (max-width:650px) and (max-aspect-ratio:16/9){
   /* The room above and below a letterboxed picture belongs to hands.
      Keep the star anchored in the picture during the quiet wait. */

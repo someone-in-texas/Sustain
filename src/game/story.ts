@@ -3,7 +3,7 @@ import type { Age } from '../art/types'
 import { canShorten, completed, currentTarget, inFocus, world, witnessedStone } from './state'
 import type { State, Target } from './state'
 import { ANCHORS as A } from './map'
-import { tapping, patternSize, keysOnTape } from './tape'
+import { tapping, patternSize, keysOnTape, notesLeft, canFinish } from './tape'
 
 export type Device = 'keyboard'|'touch'|'pad'|'mouse'
 
@@ -17,6 +17,7 @@ export function nextLabel(s:State) {
   if (s.mode==='coda') return 'Go to the last chord'
   if (s.mode==='echo') return 'Shorten the gaps'
   if (completed(s)) return nextLine[s.age]
+  if (s.age===0&&!tapping(s))return notesLeft(s)+' at the piano'
   return ['Go to the piano','Go to the telescope','Meet at the dock','Sit at the piano'][s.age]
 }
 
@@ -55,7 +56,7 @@ export function intent(s:State): string {
       return 'Next note'
     case 'scope': return 'Turn the wheel'
     case 'duet': return 'Skip a stone'
-    case 'turn': return s.angle<.5 ? 'Turn the sky' : s.selected<0?'Replay a moment':'Next moment'
+    case 'turn': return !s.reached||s.angle<.5 ? 'Turn the sky' : s.selected<0?'Replay a moment':'Next moment'
     case 'wide':return 'Next voice'
     case 'foot':return 'Sustain'
     case 'credits':return 'Visit again'
@@ -92,10 +93,13 @@ export function hint(s:State,toggle=false,device:Device='keyboard'):string {
   switch(s.mode){
     case 'piano':
       if(s.age===0 && !s.tape) return 'Start the tape on the piano. It keeps your knocks and the notes you play.'
-      if(s.retaking)return s.retaking==='play'?'Use “Check take” to listen. You can still keep your old tune.':
+      if(s.retaking)return s.retaking==='play'?(notesLeft(s)?notesLeft(s)+' to keep this take.':'Use “Check take” to listen. You can still keep your old tune.'):
         s.draft.length===5?'Use “Check take” to hear all five before you choose.':
         'Try five taps. The first rhythm stays on the tape until you choose a new one.'
       if(tapping(s))return 'Knock '+(patternSize(s)===5?'five':'three')+' times on the wood. Take your time between taps.'
+      if(canFinish(s))return 'Stop recording to keep these notes, or keep playing. '+pedal+' to let a note ring.'
+      if(s.age===0&&notesLeft(s))return notesLeft(s)+' before the train. '+(device==='pad'?'Use the D-pad to choose a note. A plays it. Press B to stand up, then use the stick to walk.':s.noteCount?pedal+' to let a note ring.':'Try any key or use Next note.')
+      if(device==='pad')return 'Use the D-pad to choose a note. A plays it. Press B to stand up, then use the stick to walk.'
       if(s.age===0&&keysOnTape(s))return pedal+' to let a note ring. My tape lets you listen back or try again.'
       if(s.noteCount)return 'Next note follows the tune. '+pedal+' to let it ring.'
       return 'Play any key, or use Next note to follow the tune.'
@@ -114,14 +118,13 @@ export function hint(s:State,toggle=false,device:Device='keyboard'):string {
       }
       if(!s.opened||s.angle<.5)return device==='keyboard'?'Hold the right arrow to turn farther.':
         device==='pad'?'Hold the stick to the right to turn farther.':'Drag to the right to turn farther.'
-      if(device==='keyboard')return 'E plays a moment. To go on, open the cassette with C.'
-      if(device==='pad')return 'A plays a moment. To go on, open the cassette with X.'
-      return (click?'Click':'Tap')+' a hand to listen. Choose '+nextLabel(s)+' to go on.'
+      if(device==='keyboard')return 'Use [ and ] to move between moments. E plays the next one.'
+      if(device==='pad')return 'Use the D-pad left or right to move between moments. A plays the next one.'
+      return 'Slide to a moment, or '+(click?'click':'tap')+' a hand to listen.'
     case 'wide':
-      if(s.reached)return 'Next voice brings one line forward. “See the years” takes you back.'
-      if(device==='keyboard')return 'Use the right arrow to zoom out. E changes the voice.'
-      if(device==='pad')return 'Move the stick right to zoom out. A changes the voice.'
-      return click?'Drag right to zoom out. Click a line to hear it.':'Tap Zoom out to follow the lines. Touch one to hear it.'
+      if(device==='keyboard')return 'Use [ and ] to revisit a moment. The arrows zoom. E changes the voice.'
+      if(device==='pad')return 'Use the D-pad left or right to revisit a moment. The stick zooms. A changes the voice.'
+      return 'Slide to a moment or drag the sky to zoom. '+(click?'Click':'Tap')+' a line to hear it.'
     case 'foot':return 'Press Sustain.'
     case 'chord':case 'credits':return ''
   }

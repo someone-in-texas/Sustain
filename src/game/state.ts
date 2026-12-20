@@ -1,8 +1,8 @@
 import type { Age, Place, Ripple } from '../art/types'
 import type { History } from './memory'
 import type { Part } from './sound'
-import { emptyHistory } from './timeline'
-import { ANCHORS as A, STAGE } from './map'
+import { emptyHistory, MIN_NOTES } from './timeline'
+import { ANCHORS as A, sodaEdge, STAGE } from './map'
 export type Mode = 'walk' | 'piano' | 'scope' | 'duet' | 'echo' | 'coda' | 'exit' | 'turn' | 'wide' | 'foot' | 'chord' | 'credits'
 export type RoomName = 'motel' | 'observatory'
 export type Destination = 'station' | 'motel' | 'lake' | 'ridge' | 'dome' | 'bench'
@@ -91,6 +91,7 @@ export interface State {
   movedStar: boolean
   opened: boolean
   reached: boolean
+  sequenceTime: number   // elapsed since the first full turn, -1 outside the sequence
   stopSound: boolean
   earlyPedal:boolean
   questionUntil:number
@@ -107,7 +108,7 @@ export function fresh(seed:number): State {
     sharingDrink:false,peachOnShelf:false,wheel:.08,focused:false,arc:0,wheelAt:-100,met:false,pointed:false,whistledAt:-100,phoneAt:-100,
     thrown:-100,returned:-100,offered:-100,ripples:[],done:false,
     echoPlan:[],echoStart:0,echoCount:0,exitTrain:false,angle:0,scale:0,voice:0,heardMoments:[],heardVoices:[],selected:-1,inspect:0,
-    movedStar:false,opened:false,reached:false,stopSound:false,earlyPedal:false,questionUntil:0,notice:silent(),caption:silent(),
+    movedStar:false,opened:false,reached:false,sequenceTime:-1,stopSound:false,earlyPedal:false,questionUntil:0,notice:silent(),caption:silent(),
   }
 }
 
@@ -137,7 +138,7 @@ export function nearby(s:State): {id:Target;x:number;radius:number}[] {
     {id:'bed',x:A.bed,radius:115}, {id:'ice',x:A.ice,radius:43},
   ] : [{id:'door',x:A.door,radius:46},{id:'lens',x:A.lens,radius:102},{id:'notes',x:506,radius:60}]
   const anchors: {id:Target;x:number;radius:number}[]=[
-    {id:'phone',x:A.phone,radius:26}, {id:'soda',x:A.soda,radius:27},
+    {id:'phone',x:A.phone,radius:26}, {id:'soda',x:A.soda,radius:sodaEdge-A.soda},
     {id:'piano',x:A.piano,radius:68},{id:'tree',x:A.tree,radius:44},
     {id:'bench',x:A.bench,radius:60},{id:'motel',x:A.motel,radius:82},
     {id:'dock',x:A.dock,radius:135},{id:'overlook',x:A.overlook,radius:72},
@@ -172,7 +173,9 @@ export function voiceIds(s:State) {
   if(witnessedStone(s))voices.push(5)
   return voices
 }
-export const completed=(s:State)=>[s.noteCount>0,s.focused,s.met,s.done][s.age]
+// Count playing, never playback. A visitor who stopped a shorter tape in
+// an earlier version can finish playing without overwriting that take.
+export const completed=(s:State)=>[s.noteCount>=MIN_NOTES,s.focused,s.met,s.done][s.age]
 export const walking=(s:State)=>s.mode==='walk'||outside(s)
 export function knockTimes(s:State) {
   if(s.echoPlan.length===s.tapCount)return s.echoPlan

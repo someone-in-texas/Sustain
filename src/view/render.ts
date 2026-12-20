@@ -118,7 +118,8 @@ export class Renderer {
     const out=this.out
     this.listeners.clear()
     if(outside(s)){
-      const scene={...light,history:s.history,angle:s.angle,scale:s.scale,distance:g.x,travel:g.speed,voice:s.voice,selected:g.selection,selectionLight:g.selectionLight,inspect:s.inspect,mode:s.mode==='wide'?'wide':'turn'} as const
+      const camera=g.camera
+      const scene={...light,history:s.history,angle:s.angle,scale:s.scale,distance:g.x,travel:g.speed,voice:s.voice,selected:g.selection,camera,selectionLight:camera?.light,inspect:s.inspect,mode:s.mode==='wide'?'wide':'turn'} as const
       // A distant bookmark can turn straight back. In this tab none of
       // the terrain or station plates has ever been made. Paint the
       // approach into the spare canvas before Continue accepts input.

@@ -18,6 +18,8 @@ test('painted things hit independently of nearby standing positions',()=>{
   assert.equal(point(335,112),undefined)
   assert.equal(point(337,220),'tree')
   assert.equal(point(66,210),'soda')
+  assert.equal(point(107,211),'soda')
+  assert.equal(point(107,247),'cassette')
   assert.equal(point(13,165),'phone')
   assert.equal(point(STAGE.motel.x+529,117),'motel')
   s.age=2

@@ -24,6 +24,8 @@ export interface SoundState {
   takingKnocks?: boolean
   preview?: boolean        // bench playback can be interrupted by a live key
   previewUntil?: number    // a second play can replace it without an idle frame
+  waitingForStar?: boolean
+  sequenceT?: number       // seconds into the memories or the automatic pullback
   memory?: number          // each replay, even of the same moment, is a new performance
   place: Place
   lookT?: number           // seconds at the overlook viewer
@@ -42,6 +44,8 @@ export interface SoundState {
   music: number           // 0..1
   effects: number         // 0..1
   mute: boolean
+  underMenu?: boolean
+  title?: boolean
 }
 export interface SoundEngine {
   unlock(): Promise<void>

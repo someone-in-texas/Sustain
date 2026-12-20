@@ -1,5 +1,5 @@
 import { world, type State } from './state'
-import { KEY_PHRASE, keyTimes, noteOffsets, phraseLimit, recordedNotes, rhythm, trimHistory } from './timeline'
+import { KEY_PHRASE, MIN_NOTES, keyTimes, noteOffsets, phraseLimit, recordedNotes, rhythm, trimHistory } from './timeline'
 import type { Trace } from './memory'
 
 export type Take = 'knock'|'play'
@@ -8,9 +8,14 @@ export const tapping=(s:State)=>s.age===0&&(s.retaking==='knock'||s.taps.length<
 export const patternSize=(s:State)=>s.retaking==='knock'?5:s.tapCount
 export const contacts=(s:State)=>s.retaking==='knock'?s.draft:s.taps
 export const keysOnTape=(s:State)=>s.retaking==='play'?s.draft.length:recordedNotes(s.history)
-export const canKeep=(s:State)=>s.retaking==='knock'?s.draft.length===5:s.retaking==='play'&&s.draft.length>0
+export const canKeep=(s:State)=>s.retaking==='knock'?s.draft.length===5:s.retaking==='play'&&s.draft.length>=MIN_NOTES
 export const writingNotes=(s:State)=>atTape(s)&&!tapping(s)&&(s.retaking==='play'?
   s.draft.length<KEY_PHRASE:s.history.kept===undefined&&s.history.keys.length<phraseLimit(s.history))
+export const canFinish=(s:State)=>writingNotes(s)&&keysOnTape(s)>=MIN_NOTES
+export function notesLeft(s:State){
+  const n=MIN_NOTES-(s.retaking==='play'?s.draft.length:s.noteCount)
+  return n<=0?'':n===1?'Play one more note':n===MIN_NOTES?'Play '+n+' notes':'Play '+n+' more notes'
+}
 export const intervals=(t:number[])=>t.slice(1).map((v,i)=>v-t[i])
 
 export function listenTo(s:State,track:Take,previous=false):{at:number;key?:number}[] {

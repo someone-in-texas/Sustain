@@ -1,0 +1,97 @@
+/* The same line runs from the first contact on the wood to distant light.
+   Give the thumb a full touch target, including the label above it. */
+.scrub{
+  display:flex;align-items:center;border:1px solid var(--edge);border-radius:8px;
+  background:var(--deep);color:var(--brass);gap:.28rem;flex-shrink:0
+}
+.scrub>div{
+  position:relative;width:clamp(226px,16.5vw,342px);
+  height:max(var(--hit),2.95rem);display:grid;align-items:start
+}
+.moment{
+  display:flex;align-items:center;justify-content:center;gap:.5em;white-space:nowrap;
+  font-size:clamp(.86rem,.98vw,1.14rem);font-weight:550;line-height:1.1;padding-top:.32em
+}
+.moment kbd{font-size:.78em;padding:.13em .35em;color:var(--ash)}
+#hud .scrub button{
+  padding-inline:0;min-width:var(--hit);min-height:var(--hit);
+  background:none;border:0;box-shadow:none;color:var(--brass)
+}
+#hud .scrub button[aria-disabled=true]{opacity:.36;cursor:default}
+#timeline{
+  position:absolute;inset:0;width:100%;height:100%;margin:0;
+  padding:1.28rem 0 0;pointer-events:auto;touch-action:none;appearance:none;
+  background:transparent;cursor:ew-resize;accent-color:var(--brass)
+}
+#timeline::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,#ffd087 var(--played),#896087 var(--played));border-radius:2px}
+#timeline::-moz-range-track{height:3px;background:linear-gradient(to right,#ffd087 var(--played),#896087 var(--played));border-radius:2px}
+#timeline::-webkit-slider-thumb{
+  appearance:none;width:15px;height:15px;border-radius:50%;margin-top:-6px;
+  background:#ffe0a1;border:2px solid #fff0bf;box-shadow:0 0 8px #ff955b99
+}
+#timeline::-moz-range-thumb{
+  width:12px;height:12px;border-radius:50%;background:#ffe0a1;
+  border:2px solid #fff0bf;box-shadow:0 0 8px #ff955b99
+}
+.high .scrub{background:black;border-color:white}
+@media(forced-colors:active){
+  #timeline{appearance:auto}
+  .scrub{background:Canvas}
+}
+@media(orientation:landscape) and (min-width:86em) and (min-height:541px){
+  .browsing #hud .strip .extras{position:static;transform:none}
+}
+@media(orientation:landscape) and (max-width:86em){
+  .browsing #words:has(#speech:not(:empty)){bottom:calc(2 * max(var(--hit),2.95rem) + 2vw + 16px + env(safe-area-inset-bottom))}
+  .browsing #hud .strip .extras{position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%)}
+}
+@media(orientation:landscape) and (max-width:46em){
+  .browsing #hud .strip .extras{gap:5px}
+  .browsing #hud .strip .extras>button{max-width:22vw;min-height:var(--hit);font-size:min(.87rem,max(16px,6.3dvh),3.2vw);padding:.24em .42em}
+  .scrub>div{width:clamp(160px,35vw,220px)}
+  .scrub .moment{font-size:min(2.55vw,.78rem)}
+  .scrub kbd,.browsing .extras button kbd{display:none}
+}
+@media(orientation:portrait){
+  .browsing #hud .strip .extras{width:100%;max-width:25rem;row-gap:9px}
+  .scrub{order:-1;flex:1 0 100%}
+  .scrub>div{width:auto;flex:1}
+  .scrub .moment{font-size:min(4.2vw,.95rem)}
+  .scrub kbd{display:none}
+}
+@media(max-width:41em){
+  .browsing #hud .top button.symbol{min-width:0;width:min(12vw,44px);padding-inline:0}
+  .browsing #hud .top button kbd,.browsing #hud .top button .tip{display:none}
+}
+@media(orientation:landscape) and (max-width:33em){
+  .browsing #hud .top,.browsing #hud .top>div{gap:5px}
+  .browsing #hud .strip .extras>button{max-width:19vw}
+  #hud .scrub button{min-width:32px}
+}
+/* Leave a lane for captions when system text is doubled on a short screen. */
+@media(orientation:landscape) and (max-height:16em){
+  .scrub>div{height:max(var(--hit),min(2.95rem,20dvh))}
+  #timeline{padding-top:min(1.28rem,24px)}
+}
+/* The host reserves the lower right on short phones. Use the space
+   beside it so the slider leaves the hands and their lines tappable. */
+@media(orientation:landscape) and (min-aspect-ratio:3/2) and (max-height:560px) and (max-width:72em){
+  .site.browsing #hud .strip .extras{
+    left:max(var(--inset),env(safe-area-inset-left));right:192px;bottom:8px;transform:none;
+    display:grid;grid-template-columns:minmax(0,1fr) 56% minmax(0,1fr);gap:5px;max-width:690px;margin-inline:auto
+  }
+  .site.browsing #hud .strip .extras:has(>.scrub:first-child){grid-template-columns:minmax(0,1fr) 32%}
+  .site.browsing #hud .strip .extras>button{
+    min-width:0;padding:2px 4px;line-height:1.08;font-size:min(.94rem,2.5vw,17px);text-wrap:balance
+  }
+  .site.browsing .extras kbd{display:none}
+  .site.browsing .scrub{gap:2px}
+  .site.browsing #hud .scrub button{min-width:clamp(32px,5.6vw,44px);min-height:48px}
+  .site.browsing #hud .scrub svg{width:21px;height:21px}
+  .site.browsing .scrub>div{flex:1;min-width:0;height:48px}
+  .site.browsing .moment{
+    height:32px;padding-top:2px;font-size:min(.9rem,2.3vw,16px);line-height:1;
+    white-space:normal;text-wrap:balance;text-align:center
+  }
+  .site.browsing #timeline{padding-top:28px}
+}

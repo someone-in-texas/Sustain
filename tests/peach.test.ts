@@ -14,6 +14,22 @@ function station(x=54,friendX=110,age:0|1|2|3=2){
   return new Game(s)
 }
 const drink=(g:Game)=>g.drain().filter(q=>['soda','tab','sip','tray'].includes(q.type))
+test('stop just to the right of the machine and use it without sitting back down',()=>{
+  for(const age of [0,1,2,3] as const)for(const from of [60,152]){
+    const g=station(from,110,age)
+    g.walkTo(107)
+    g.advance(1)
+    assert.equal(intent(g.s),'Try the machine')
+    g.action('act')
+    g.advance(2)
+    assert.equal(g.s.mode,'walk')
+    assert.equal(g.x,54)
+    assert.equal(drink(g)[0]?.type,'soda')
+  }
+  assert.equal(station(40).target,'phone')
+  assert.equal(station(109).target,'soda')
+  assert.equal(station(110).target,'piano')
+})
 const reload=(g:Game)=>{
   const s=restore(JSON.parse(saveText(g.s)))
   assert.ok(s)
@@ -58,7 +74,8 @@ test('interrupt before the button, before the offer, or after the child reaches'
 test('an open can stays put and the tab, tilt and tray each sound once across reloads',()=>{
   let g=new Game(fresh(1997))
   g.action('assist');g.advance(3)
-  g.key(2);g.advance(.7)
+  for(let i=0;i<8;i++)g.key(2)
+  g.advance(.7)
   g.action('next');g.action('next');g.action('assist');g.action('next')
   g.walkTo(54,'soda')
   while(g.s.sodaAt<0&&g.s.t<10)g.advance(.01)

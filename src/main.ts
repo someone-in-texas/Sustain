@@ -1,5 +1,7 @@
 import './ui/style.css'
 import './ui/recordings.css'
+import './ui/timeline.css'
+import './ui/title.css'
 import { createAudio } from './audio'
 import { Game } from './game/game'
 import { fresh } from './game/state'
@@ -7,7 +9,7 @@ import type { Action, Destination } from './game/state'
 import { Book, SAVE } from './game/storage'
 import { threads } from './game/timeline'
 import { checkDeparture } from './game/outings'
-import { atTape, canKeep } from './game/tape'
+import { atTape, canFinish, canKeep } from './game/tape'
 import { Renderer } from './view/render'
 import { warmTime } from './view/time'
 import { menu } from './ui/menu'
@@ -28,6 +30,9 @@ export class Application {
   device:Device=matchMedia('(pointer:coarse)').matches?'touch':'keyboard'
   started=false
   restored=false
+  // Keep a moving station on the title without advancing a single
+  // frame of the saved walk or showing its last picture to a new player.
+  private title?:Game
   // When the first cassette is playing, put the latest one aside.
   // Only the current walk can replace the bookmark, even on pagehide.
   private latest?:Game
@@ -35,6 +40,7 @@ export class Application {
   private sound=createAudio()
   private now=0
   private menuPage?:Page
+  private menuMusic=false
   private lastSave=-1
   private lastTime=-1
   private idlePhase=0
@@ -47,12 +53,12 @@ export class Application {
     const previous=this.book.readStory()
     this.restored=!!previous
     this.game=new Game(previous??fresh(newSeed()),this.book.settings(matchMedia('(prefers-reduced-motion:reduce)').matches))
+    if(previous)this.title=new Game(fresh(previous.seed),this.game.settings)
     this.renderer=new Renderer(document.querySelector('#picture')!,true)
-    // Polling a controller doesn't always grant browser audio permission.
-    // Retry within the real input event. Never request an audio device
-    // merely for focus, opening settings or passing a pointer over the art.
+    // The title or a controller might be waiting for browser audio
+    // permission. Retry within a real input event.
     const retry=(e:Event)=>{
-      if(e.isTrusted && this.started && !this.dialog.open && !this.game.settings.mute && this.sound.blocked() && gameEvent(e)) {
+      if(e.isTrusted && (this.started||this.title) && !this.dialog.open && !this.game.settings.mute && this.sound.blocked() && gameEvent(e)) {
         void this.sound.unlock()
       }
     }
@@ -85,6 +91,10 @@ export class Application {
     })
     const hide=()=>{
       if(this.started && !this.dialog.open && this.game.s.mode!=='credits')this.open('resume')
+      if(this.menuMusic||this.title){
+        this.menuMusic=false
+        this.sound.pause()
+      }
       if(this.started)this.save()
     }
     const checkTab=()=>{
@@ -98,13 +108,26 @@ export class Application {
     window.addEventListener('storage',event=>{if(event.key===SAVE)checkTab()})
     window.addEventListener('pageshow',checkTab)
     window.addEventListener('focus',checkTab)
+    const returnToTitle=()=>this.titleAudio()
+    window.addEventListener('focus',returnToTitle)
+    document.addEventListener('visibilitychange',returnToTitle)
     window.addEventListener('pagehide',hide)
     window.addEventListener('blur',hide)
     window.addEventListener('resize',()=>{this.draw()})
     this.draw()
     document.getElementById('dawn')?.remove()
+    returnToTitle()
     this.now=performance.now()
     requestAnimationFrame(this.loop)
+  }
+  private titleAudio(){
+    if(!this.title||document.hidden||!document.hasFocus())return
+    const s=this.title.sound
+    this.sound.update({...s,title:true})
+    if(!s.mute&&s.effects>0){
+      this.sound.resume()
+      void this.sound.unlock()
+    }
   }
   start(){
     if(this.dialog.open)return
@@ -112,24 +135,30 @@ export class Application {
       this.started=true
       this.now=performance.now()
       this.sound.update(this.game.sound)
+      if(this.title)this.sound.resume()
+      this.title=undefined
       void this.sound.unlock()
     }
   }
   private open(page:Page){
     if(!this.dialog.open) {
       this.input.reset(true)
-      this.sound.pause()
+      const soft=page==='pause'||page==='cassette'
+      this.dialog.classList.toggle('soft',soft)
+      this.menuMusic=!!this.title||soft&&this.started&&this.game.canPlayUnderMenu
+      if(!this.menuMusic)this.sound.pause()
       if(this.started&&page!=='elsewhere'&&!this.save())page='elsewhere'
     }
     this.menuPage=page
-    this.dialog.innerHTML=menu(page,this.game,this.device,this.book.available,this.book.readStory(true),this.started,this.restored,this.latest?.s)
+    const scene=this.title??this.game
+    this.dialog.innerHTML=menu(page,scene,this.device,this.book.available,this.book.readStory(true),this.started,this.restored,this.latest?.s)
     if(page==='pause') {
       // A request for a still picture. Leave live announcements for the
       // player’s actions and the words at the foot of the screen.
       const picture=document.createElement('p')
       picture.id='paused-scene'
       picture.hidden=true
-      picture.textContent=describePicture(this.game.s,this.game.resonance,!!this.game.preview,this.game.look)
+      picture.textContent=describePicture(scene.s,scene.resonance,!!scene.preview,scene.look)
       this.dialog.append(picture)
       this.dialog.setAttribute('aria-describedby',picture.id)
     } else this.dialog.removeAttribute('aria-describedby')
@@ -139,12 +168,14 @@ export class Application {
   }
   private close() {
     this.dialog.close()
+    this.menuMusic=false
     this.menuPage=undefined
     this.game.dismissChoice()
     this.input.reset(true)
     this.renderer.canvas.focus({preventScroll:true})
     this.now=performance.now()
     if(this.started)this.sound.resume()
+    else this.titleAudio()
     this.flush()
     this.draw()
   }
@@ -164,11 +195,12 @@ export class Application {
     this.sound=createAudio()
     this.game=game
     this.restored=!play
+    this.title=play?undefined:new Game(fresh(game.s.seed),game.settings)
     this.started=false
     this.lastSave=-1
     if(this.dialog.open)this.close()
     else this.draw()
-    if(!play)return
+    if(!play){this.titleAudio();return}
     this.start()
     this.flush()
     this.draw()
@@ -179,12 +211,14 @@ export class Application {
     const t=performance.now()/1000
     if(this.started&&!this.game.settings.mute&&!this.dialog.open&&this.sound.blocked())this.blockedAt??=t
     else this.blockedAt=undefined
-    const delayed=this.blockedAt===undefined?0:Math.max(0,t-this.blockedAt-.33)
-    this.game.refreshHint(this.device)
-    this.surface.paint(this.game,this.device,this.started,this.restored,delayed,this.input.padNote)
+    const delayed=this.title&&this.sound.blocked()&&!this.game.settings.mute?1:
+      this.blockedAt===undefined?0:Math.max(0,t-this.blockedAt-.33)
+    const scene=this.title??this.game
+    scene.refreshHint(this.device)
+    this.surface.paint(scene,this.device,this.started,this.restored,delayed,this.input.padNote)
   }
   private draw(){
-    this.renderer.draw(this.game)
+    this.renderer.draw(this.title??this.game)
     this.refresh()
   }
   run(cmd:string) {
@@ -199,6 +233,10 @@ export class Application {
       this.surface.tryKeys()
     if(cmd==='dismiss'||cmd==='closeSettings'){this.close();return}
     const s=g.s
+    if(this.title&&!this.dialog.open&&!['begin','confirm','pause','mute','enableSound'].includes(cmd))return
+    if(this.started&&g.sequencing&&!this.dialog.open&&!['pause','mute','enableSound'].includes(cmd))return
+    if(!g.browsing&&(cmd==='traces'||cmd.startsWith('trace/')||cmd.startsWith('seek/')||
+      cmd==='earlier'||cmd==='later'||cmd==='replayTurn'||cmd==='cassette'&&s.mode==='turn'))return
     if(s.mode==='credits'&&this.started&&(cmd==='act'||cmd==='again')){
       const first=this.book.readStory(true)
       if(first?.mode==='credits'&&first.seed!==(this.latest??g).s.seed){
@@ -235,6 +273,11 @@ export class Application {
       this.flush()
       this.draw()
       return
+    }
+    if(cmd==='finishPhrase'&&!this.dialog.open){
+      if(!this.started||!canFinish(s)||g.preview)return
+      if(s.retaking)cmd='take'
+      else {g.finishPhrase();this.flush();this.refresh();return}
     }
     if(cmd==='take'||s.retaking&&(
       ['back','home','auto','cassette','next'].includes(cmd)||
@@ -283,13 +326,17 @@ export class Application {
       g.settings.mute=!g.settings.mute
       this.book.preferences(g.settings)
       if(this.started&&!g.settings.mute)void this.sound.unlock()
+      if(this.title)this.titleAudio()
     } else if(cmd.startsWith('go/')) {
       g.visit(cmd.slice(3) as Destination)
     } else if(cmd.startsWith('key/')){
       g.key(Number(cmd.slice(4)))
-    } else if(cmd.startsWith('trace/')){
+    } else if(cmd==='earlier'||cmd==='later')g.seek(g.currentStop+(cmd==='earlier'?-1:1))
+    else if(cmd==='replayTurn')g.replayTurn()
+    else if(cmd.startsWith('seek/'))g.seek(Number(cmd.slice(5)))
+    else if(cmd.startsWith('trace/')){
       const item=threads(g.s.history)[Number(cmd.slice(6))]
-      if(item)g.follow(item.mark)
+      if(item)g.seek(g.stops.findIndex(q=>q.mark===item.mark))
     } else if(cmd.startsWith('voice/')){
       g.listen(Number(cmd.slice(6)))
     } else if(cmd==='turnForward')g.action('act')
@@ -328,23 +375,26 @@ export class Application {
     this.input.poll()
     const now=performance.now()
     if(!this.dialog.open && !document.hidden){
-      if(!this.started && !this.restored){
+      if(!this.started){
         this.idlePhase+=Math.min((now-this.now)/1000,.06)
         // Let the valley breathe before input without recording an invented wait.
-        this.game.s.t=this.idlePhase
+        const scene=this.title??this.game
+        scene.s.t=this.idlePhase
       }
       this.sync(now)
       if(now-this.lastPaint>1000/75) {
-        // Continue keeps the loaded frame exactly still. A controller
-        // change can update its prompts without painting the sky again.
-        if(this.restored&&!this.started)this.refresh()
-        else this.draw()
+        this.draw()
         this.lastPaint=now
       }
       // A bookmark can resume beyond the evening that usually gives us
       // time to paint the sky. Start on the Continue screen in that case.
       if(!this.warmed && this.game.s.part>=3)this.warmed=warmTime(!this.started?7:this.restored?3:1.4)
+    }else if(this.menuMusic&&!this.title&&!document.hidden){
+      // Keep just the device clock going. The walk, saved time and
+      // animations wait for Resume, even during a long read.
+      this.sound.update({...this.game.sound,walking:false,underMenu:true})
     }
+    if(this.title&&!document.hidden)this.sound.update({...this.title.sound,title:true})
     requestAnimationFrame(this.loop)
   }
 }

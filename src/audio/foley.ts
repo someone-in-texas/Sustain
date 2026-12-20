@@ -22,7 +22,7 @@ function until(ready: Promise<unknown>, ms: number) {
   })
 }
 
-export async function loadSounds(library: Library, atBench=false) {
+export async function loadSounds(library: Library, atBench=false, valley?:Promise<void>) {
   // Do not share the connection with large banks while the player is
   // knocking. Then give the upright first use of the available bandwidth.
   // The four workers stay bounded even if a request hits a deadline.
@@ -34,7 +34,7 @@ export async function loadSounds(library: Library, atBench=false) {
   // Air and footsteps are the next things heard when standing up. Skip
   // these priorities entirely for a restored walk or a full offline print.
   const outside=['contacts.flac','field/valley.mp3'].map((file,i)=>
-    Promise.all([small[i],opening]).then(()=>load(file)))
+    Promise.all([small[i],opening]).then(()=>i===1&&valley ? valley : load(file)))
   const trail=opening.then(()=>gate(Promise.all(outside),5500))
   const queue = [
     'field/bounce.wav','field/stone.wav',
@@ -621,7 +621,7 @@ export class Foley {
     const still = s.phase==='return' || s.phase==='credits'
     const close = s.phase==='piano' || s.phase==='reprise' || s.phase==='coda'
     const where = this.ended || s.phase==='credits' ? 0 : indoor ? .16 : s.phase==='wide' ? .105 : dark ? .46 :
-      still ? .21 : close ? .35 : ridge ? .91 : water ? .63 : s.age===3 ? .56 : .71
+      still ? .21 : s.title ? .68 : close ? .35 : ridge ? .91 : water ? .63 : s.age===3 ? .56 : .71
     const volume = .058+.024*clamp(s.wind)
     st.set(this.bed,volume*where,now,.48)
     st.set(this.breeze,where*(.018+.039*clamp(s.wind)),now,.72)

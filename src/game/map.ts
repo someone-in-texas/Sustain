@@ -11,4 +11,6 @@ export const ANCHORS = {
   motel: 1024 + 280, dock: 2048 + 298, overlook: 3200 + 105, observatory: 3200 + 484,
   lamp: 200, bed: 344, ice: 449, lens: 282, besideLens: 211, door: 52, tv: 124,
 } as const
+// Give the gap on the tray side to the machine up to the midpoint.
+export const sodaEdge = (ANCHORS.soda + ANCHORS.piano) / 2
 export const WIDTH = 640, HEIGHT = 360, GROUND = 278

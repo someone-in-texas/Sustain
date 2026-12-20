@@ -1,7 +1,7 @@
 import type { Ctx, Walk } from '../types'
 import type { Motif } from './brush'
 import { mix } from './brush'
-import { clamp } from './route'
+import { clamp, smooth } from './route'
 
 const halos = new Map<number,HTMLCanvasElement>()
 export function glow(c: Ctx, x:number,y:number,r:number,amount:number, color=0xff8727) {
@@ -61,15 +61,19 @@ export function details(c: Ctx, s: Walk, list: Motif[], offset:number) {
   const a=c.globalAlpha
   const t=s.t
   const activity=(s.reduced?.12:1)*(.22+s.wind*.78)
+  const feet=s.walker===undefined?320:s.walker-s.camera
   for(let i=0;i<list.length;i++) {
     const {kind, x, y, color, size, phase}=list[i]
     const px=offset+x
     if(px < -84 || px > 724) continue
     const cycle=t*2.11-(x+offset+s.camera)%11309*.015 + phase
     const swell=activity*(.4+.5*Math.sin(cycle)+.17*Math.cos(1.61*cycle))
+    // Let each window catch the pedal as she draws level with it. Use
+    // the projected distance so the nearer branches respond at her feet too.
+    const held=s.sustain>.001?s.sustain*smooth((325-Math.abs(px-feet))/245):0
     c.globalAlpha=a
     if(kind==='pool') {
-      pool(c,px,y,(.4+.42*s.night)*(.24+.76*s.glow))
+      pool(c,px,y,(.4+.42*s.night+.32*held)*(.24+.76*s.glow))
       continue
     }
     if(kind==='light') {
@@ -78,6 +82,10 @@ export function details(c: Ctx, s: Walk, list: Motif[], offset:number) {
       const blue=color===0x80ccff
       glow(c,px,y,size*1.52,amount*breath,blue?0x488bfc:0xff7517)
       glow(c,px,y,size*.6,.52*amount,blue?0xb3eeff:0xffcd63)
+      if(held){
+        glow(c,px,y,Math.min(64,size*2.25),held*.42*s.glow,blue?0x779bff:0xff802f)
+        glow(c,px,y,size*.78,held*(.23+.31*s.glow),blue?0xc2f3ff:0xffdf8f)
+      }
       continue
     }
     if(kind==='insect') {
@@ -125,6 +133,15 @@ export function details(c: Ctx, s: Walk, list: Motif[], offset:number) {
       c.globalAlpha=a*(.47+.33*swell)*(1-.35*s.night)
       c.fillStyle=css(color)
       c.fillRect(u,v,2,1); c.fillRect(u+1,v+1,1,2)
+      if(held){
+        // Pick out the sunward edge already painted on this twig.
+        const shine=s.reduced?.68:.56+.36*Math.sin(cycle*.38)
+        c.globalAlpha=a*held*shine
+        glow(c,u,v,6,.48*s.glow,0xff9a37)
+        c.fillStyle=kind==='leaf'?'#ffcf6d':'#ffc289'
+        c.fillRect(u,v,kind==='leaf'?3:2,1)
+        c.fillRect(u+1,v+1,1,1)
+      }
       continue
     }
     if(kind==='wisp') {
@@ -163,6 +180,11 @@ export function details(c: Ctx, s: Walk, list: Motif[], offset:number) {
         c.fillStyle=s.night>.5?'#a57590':'#d48981'
         c.fillRect(u-Math.round(w*.5),v,w,5)
         c.fillRect(u+2,v-2,Math.round(w*.68),3)
+        if(held){
+          c.globalAlpha=a*held*.28*(1-q)
+          c.fillStyle='#ffbc83'
+          c.fillRect(u-Math.floor(w*.4),v,Math.ceil(w*.6),2)
+        }
       }
       continue
     }

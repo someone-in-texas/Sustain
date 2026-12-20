@@ -6,13 +6,15 @@ import { RecallClock } from './recall'
 
 export { codaKeys, codaDuration, keyPitches, melodyKeys } from './score'
 
-/** Only the unlock gesture opens an AudioContext. An interrupted context is
+/** Only unlock opens an AudioContext. An interrupted context is
  * resumed, never replaced. This preserves note tails and exact future hits. */
 export function createAudio():SoundEngine {
   let ctx: AudioContext | undefined
   let library: Library | undefined
   let stage: Stage | undefined
   let music: Conductor | undefined
+  let loading=false
+  let valley:Promise<void>|undefined
   let frame: SoundState | undefined
   let offset: number | undefined
   let stalledAt:number|undefined
@@ -47,7 +49,7 @@ export function createAudio():SoundEngine {
 
   function update(s:SoundState) {
     frame=s
-    if (!ctx || !stage || paused || disposed) return
+    if (!ctx || !library || paused || disposed) return
     // The controller can move the story while a browser keeps the device
     // clock at zero. Never accumulate notes or advance a score on that clock.
     if (ctx.state!=='running') {
@@ -63,7 +65,11 @@ export function createAudio():SoundEngine {
     const clock=ctx.currentTime
     recall.update(s,clock)
     if (offset===undefined || Math.abs(s.t+offset-clock)>.12) offset=clock-s.t
-    if (!music) music=new Conductor(stage,s,clock)
+    if (!stage)stage=new Stage(ctx,library)
+    if (!music) {
+      if(s.title)valley=library.load('valley','field/valley.mp3')
+      music=new Conductor(stage,s,clock)
+    }
     music.update(s,clock)
     const first=touch
     touch=undefined
@@ -124,10 +130,16 @@ export function createAudio():SoundEngine {
       if (!ctx) {
         ctx=new AudioContext({latencyHint:'interactive'})
         library=new Library(ctx)
-        void loadSounds(library,frame?.phase==='piano' && frame.age===0)
-        stage=new Stage(ctx,library)
+        if(!frame?.title)stage=new Stage(ctx,library)
         if (frame) update(frame)
       }
+      // A returning visitor only hears air until they choose a walk.
+      // A locked title never needs to fetch the performance banks.
+      if(!frame?.title&&!loading&&library){
+        loading=true
+        void loadSounds(library,frame?.phase==='piano' && frame.age===0,valley)
+      }
+      if(frame?.title&&navigator.userActivation?.isActive===false)return
       await wake()
     } catch { /* A browser may decline audio. Interaction still works muted. */ }
   }
