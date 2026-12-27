@@ -1,6 +1,6 @@
 # Sustain on TeleOS
 
-Sustain plays offline on a Mac with TeleOS. You can also [play in your browser on ChatGPT Sites](https://sustain.q32.chatgpt.site) without installing anything. The console and your browser each keep their own walk.
+Sustain plays offline with TeleOS for Mac or TeleOS Universal. You can also [play in your browser on ChatGPT Sites](https://sustain.q32.chatgpt.site) without installing anything. The console and your browser each keep their own walk.
 
 ## Install
 
@@ -37,7 +37,13 @@ Use the letters printed on a Switch-style controller. The [keyboard and pointer 
 
 On supported controllers you can feel the knocks, the pedal and the train. **Pause → Settings → Controller rumble** changes this independently of the sound. Rumble starts off with reduced motion and stays optional. The game works without a vibration motor.
 
-Progress saves automatically. Return from Home and choose **Resume**, or choose **Continue** after closing and reopening the game. Use the D-pad and A to choose **New playthrough** on the title screen. You’ll be asked before your save is replaced.
+Progress saves automatically. Return from Home and choose **Resume**, or choose **Continue** after closing and reopening the game. To start over, choose **New playthrough**. Read the warning, then use a mouse or keyboard in a window to confirm. The first finished tape stays with you.
+
+### Move your tape
+
+With TeleOS Universal Saves 1, **Settings → Save Data** shows one **Cassette**. It contains the current walk and the first finished recording, including your timing. Export that file to take both to another computer. Controller rumble, volume and other device preferences stay on this computer. Use a mouse or keyboard in a window for file transfers or deletion. Check the destination before replacing anything.
+
+On first launch TeleOS can offer to copy your existing walk. The originals stay in place. If you decline on that first visit or use an older console without the save service, progress continues in local game storage. Once managed, starting over also asks for TeleOS confirmation and keeps the previous cassette in Save History.
 
 ## Rebuild the cartridge
 
@@ -46,10 +52,12 @@ The checked-in [play](play) folder runs directly in TeleOS. For development, sta
 ```sh
 npm ci
 npx tsc -p TeleOS --noEmit
-node --import tsx --test TeleOS/controller.test.ts
+node --import tsx --test TeleOS/*.test.ts
 node TeleOS/build.mjs
 ```
 
-The [cartridge build](build.mjs) reads the same game sources as the browser edition. It connects the [controller](controller.ts) and [rumble](rumble.ts) modules in memory, copies the developer log and replaces the generated `TeleOS/play/` folder. Make changes to the sources above that folder. The usual web build has no dependency on this directory.
+Keep `<updatePolicy>version</updatePolicy>` in the cartridge. A README or development commit leaves the cartridge version, date and playable entry alone. Raise the cartridge version for each playable update. A save schema changes only when the cassette format needs it.
 
-Tested with TeleOS 1.5.0, Node 25.8.1 and npm 11.19.1. The Home screenshot shows Sustain beside the bundled Comet Run. See the [TeleOS media notice](NOTICE) for the console artwork and [Sustain credits](../public/credits.txt) for the game.
+The [cartridge build](build.mjs) reads the same game sources as the browser edition. It connects the [controller](controller.ts) and [rumble](rumble.ts) modules plus the [cassette adapter](portable.ts) in memory, copies the developer log and replaces the generated `TeleOS/play/` folder. Make changes to the sources above that folder. The usual web build has no dependency on this directory.
+
+The Home screenshot shows Sustain beside the bundled Comet Run. See the [TeleOS media notice](NOTICE) for the console artwork and [Sustain credits](../public/credits.txt) for the game.

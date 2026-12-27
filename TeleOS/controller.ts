@@ -6,6 +6,8 @@ import { ContactTrack, type Range } from './rumble'
 interface ConsolePad extends Gamepad { readonly switchLayout?:boolean }
 interface Bridge {
   readonly suspended:boolean
+  readonly fullscreen?:boolean
+  readonly saves?:unknown
   pollGamepads?():readonly (ConsolePad|null)[]
   getRumbleCapabilities?(seat:number):Range|null
   showControllers?():void
@@ -73,6 +75,17 @@ export function menuExtras(host:Host,page:Page) {
   const bridge=window.TeleOS
   if(!bridge)return
   track.pause(host.game.s.t)
+  if(page==='confirm'){
+    const text=host.dialog.querySelector('p')
+    const replace=host.dialog.querySelector<HTMLButtonElement>('[data-cmd="reset"]')
+    if(text){
+      text.textContent=bridge.saves?
+        'A new walk replaces this one. TeleOS will ask you again and keep the previous cassette in Save History.':
+        'A new walk replaces this one. Your first finished walk stays on this device.'
+      text.append(' Use a mouse or keyboard in a window to start over.')
+    }
+    if(replace)replace.setAttribute('data-teleos-windowed','')
+  }
   if(page==='settings'){
     const label=document.createElement('label')
     label.className='check'

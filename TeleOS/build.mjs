@@ -1,10 +1,12 @@
 // Rebuild the playable cartridge from the same game sources as the web
 // edition. Only this invocation includes the controller hooks.
 import { build } from 'vite'
+import { tsImport } from 'tsx/esm/api'
 import { fileURLToPath } from 'node:url'
 import { join,relative } from 'node:path'
 import { readFile, lstat } from 'node:fs/promises'
 
+const {rules}=await tsImport('./schema.ts',import.meta.url)
 const root=fileURLToPath(new URL('../',import.meta.url))
 const outDir=join(root,'TeleOS','play')
 const adapter='import { player, contacts, menuExtras, shoulder } from "/TeleOS/controller.ts"\n'
@@ -14,11 +16,46 @@ const adapter='import { player, contacts, menuExtras, shoulder } from "/TeleOS/c
 const hooks={
   'src/ui/input.ts':[
     ['Array.from(navigator.getGamepads())','Array.from(player(this.host))'],
+    // Pad navigation may inspect the warning. It may never synthesize the
+    // desktop click that starts over, even if a mouse left the button focused.
+    ['else if(press(0))(document.activeElement as HTMLElement)?.click()',
+     "else if(press(0)){const el=document.activeElement as HTMLElement;if(el?.dataset.cmd!=='reset')el?.click()}"],
   ],
   'src/ui/surface.ts':[
     ["pad?'LB':","pad?shoulder():"],
   ],
   'src/main.ts':[
+    ['export class Application {',[
+      'import { openWalk, walkBook, restartWalk, windowed } from "/TeleOS/portable.ts"',
+      'import { cannotOpen } from "/TeleOS/managed.ts"',
+      'let managed = null, resetting = false',
+      'export class Application {'
+    ].join('\n')],
+    ['readonly book=new Book()','readonly book=walkBook(managed)'],
+    ['this.input=new Input(this)',[
+      'this.input=new Input(this)',
+      'managed?.checkpoint(()=>{if(this.started&&!this.latest&&!resetting&&!this.book.save(this.game.s))throw Error("Checkpoint unavailable")})',
+      'window.addEventListener("teleos:suspend",()=>{if(this.started&&!this.dialog.open)this.open("resume")})',
+      'window.addEventListener("teleos:resume",()=>{this.now=performance.now();this.input.reset(true)})'
+    ].join('\n    ')],
+    ['private save(){','private save(){if(managed?.waiting||resetting)return true'],
+    ['run(cmd:string) {','run(cmd:string) {if(managed?.waiting||resetting)return'],
+    ['sync(now:number) {','sync(now:number) {if(managed?.waiting||resetting){this.now=now;return}'],
+    ['private loop=()=>{','private loop=()=>{if(managed?.waiting||resetting){this.now=performance.now();requestAnimationFrame(this.loop);return}'],
+    ["if(this.menuPage!=='confirm')return",[
+      "if(this.menuPage!=='confirm'||!windowed())return",
+      "if(managed){",
+      "  const next=fresh(newSeed())",
+      "  resetting=true",
+      "  void restartWalk(managed,next).then(ok=>{",
+      "    if(!ok)return",
+      "    this.latest=undefined",
+      "    this.load(new Game(next,g.settings))",
+      "  }).finally(()=>{resetting=false;this.input.reset(true)})",
+      "  return",
+      "}"
+    ].join('\n      ')],
+    ['new Application()','openWalk().then(store=>{managed=store;new Application()},cannotOpen)'],
     ["if(page==='pause') {","menuExtras(this,page)\n    if(page==='pause') {"],
     ['this.sound.update(this.game.sound)\n      for(const cue of this.game.drain())this.sound.cue(cue)',
      ['const frame=this.game.sound','this.sound.update(frame)','const batch=this.game.drain()',
@@ -51,6 +88,7 @@ await build({
     generateBundle() {
       if(expected.size)throw Error('Missing cartridge hooks in '+[...expected].join(', '))
       this.emitFile({type:'asset',fileName:'log.html',source:log})
+      this.emitFile({type:'asset',fileName:'cassette-v1.json',source:rules})
     },
   }],
 })
