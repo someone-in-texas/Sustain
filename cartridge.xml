@@ -13,11 +13,6 @@
   <runtime type="web" root="TeleOS/play" entry="index.html" viewportWidth="1280" network="offline" suspension="managed"/>
   <input gamepads="standard"/>
   <portableSaves api="1" model="independent" slots="1" schema="1" validator="cassette-v1.json"/>
-  <saveMigration>
-    {"version": 1, "slots": [
-      {"slot": 1, "keys": ["sustain.story", "sustain.first"], "labels": ["Walk and cassette", "First recording"], "maxBytes": 768000, "versions": {"version": 2}}
-    ]}
-  </saveMigration>
   <developerLog src="log.html"/>
   <icon src="TeleOS/cover.png"/>
 </cartridge>

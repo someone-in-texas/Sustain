@@ -89,6 +89,11 @@ await build({
       if(expected.size)throw Error('Missing cartridge hooks in '+[...expected].join(', '))
       this.emitFile({type:'asset',fileName:'log.html',source:log})
       this.emitFile({type:'asset',fileName:'cassette-v1.json',source:rules})
+      const migration={version:1,slots:[{
+        slot:1,keys:['sustain.story','sustain.first'],labels:['Walk and cassette','First recording'],
+        maxBytes:768000,versions:{version:2},
+      }]}
+      this.emitFile({type:'asset',fileName:'teleos-save-migration.json',source:JSON.stringify(migration)+'\n'})
     },
   }],
 })
