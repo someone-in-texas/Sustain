@@ -43,7 +43,7 @@ Progress saves automatically. Return from Home and choose **Resume**, or choose 
 
 With TeleOS Universal Saves 1, **Settings → Save Data** shows one **Cassette**. It contains the current walk and the first finished recording, including your timing. Export that file to take both to another computer. Controller rumble, volume and other device preferences stay on this computer. Use a mouse or keyboard in a window for file transfers or deletion. Check the destination before replacing anything.
 
-On first launch TeleOS can offer to copy your existing walk. The originals stay in place. If you decline on that first visit or use an older console without the save service, progress continues in local game storage. Once managed, starting over also asks for TeleOS confirmation and keeps the previous cassette in Save History.
+On first launch TeleOS can offer to copy your existing walk. In TeleOS 3.0.2, review the walk and first finished recording together. Later changes to the originals can go into pinned Save History. The originals stay in place. If you decline on that first visit or use an older console without the save service, progress continues in local game storage. Once managed, starting over also asks for TeleOS confirmation and keeps the previous cassette in Save History.
 
 ## Rebuild the cartridge
 
