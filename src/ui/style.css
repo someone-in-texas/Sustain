@@ -52,6 +52,18 @@ kbd{display:inline-block;flex-shrink:0;padding:.19em .38em;min-width:1.62em;font
 .notes.controller button.aimed{outline:3px solid #952342;outline-offset:-4px;color:#4e0e28}
 .notes.controller button.aimed::after{content:"";position:absolute;inset:auto auto 5px;width:8px;height:4px;background:#952342}
 .walkkey.note-choice{gap:.35em;padding:.44em .55em}
+/* Keep the words legible as the brass line reaches the far edge. */
+.pad #hud [data-cmd=back]{position:relative;overflow:hidden}
+.pad #hud [data-cmd=back] kbd{display:inline-block;white-space:nowrap}
+.pad #hud [data-cmd=back]::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(#ffbe6020,#ffbe6040);box-shadow:inset 0 -4px var(--brass);
+  transform:scaleX(var(--back-fill,0));transform-origin:left
+}
+.high.pad #hud [data-cmd=back]::after{background:none;box-shadow:inset 0 -5px currentColor}
+@media(forced-colors:active){
+  .pad #hud [data-cmd=back]::after{background:none;border-bottom:5px solid ButtonText}
+}
 .pad:is(.opening,.piano) .strip :is(.back-btn,.gold) kbd{display:inline-block}
 @media(orientation:landscape) and (max-width:max(1100px,67em)){
   .strip:has(.notes.controller) .extras{position:static;transform:none;flex:1;min-width:0}
@@ -89,13 +101,17 @@ button.star-gesture{position:absolute;cursor:grab;left:calc(var(--star-x,78%) - 
 .credits .strip{inset:0;background:#100a1de6;justify-content:center;padding:0;animation:arrive 1.25s ease both}
 .credits .top{z-index:3}
 dialog{pointer-events:auto;padding:1.65rem clamp(1.1rem,3vw,2.15rem) 1.8rem;max-width:min(92vw,30rem);width:100%;max-height:calc(100dvh - 1.8rem);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;background:linear-gradient(#271a32,#171224);border:1px solid #c39769;border-radius:12px;box-shadow:0 10px 50px #0603159e,inset 0 0 0 4px #211629,inset 0 0 0 5px #efb97225;color:#ffeacd;scrollbar-width:thin}
-dialog::backdrop{background:#100c20a8;backdrop-filter:blur(2px)}
-dialog[open]{display:grid;gap:.65rem}
-@keyframes menu-in{from{opacity:0}to{opacity:1}}
-body:not(.calm,.high) dialog.soft[open],
-body:not(.calm,.high) dialog.soft[open]::backdrop{
-  animation:menu-in .9s cubic-bezier(.2,.66,.3,1) both
+dialog::backdrop{background:transparent}
+/* The shade stays in the room when a second page takes over the window. */
+#game::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:3;
+  background:#100c20a8;backdrop-filter:blur(2px);opacity:0;visibility:hidden;
+  transition:opacity .26s ease-out,visibility 0s .26s
 }
+#game:has(dialog[open])::after{opacity:1;visibility:visible;transition:opacity .48s ease}
+:is(.calm,.high) #game::after{transition:none}
+dialog:is([open],.fading){display:grid;gap:.65rem}
+dialog.fading{position:fixed;inset:0;z-index:4;margin:auto;pointer-events:none}
 dialog button{width:100%;min-height:44px;font-size:1rem;padding:.72rem;touch-action:pan-y}
 dialog h2{font:normal 2rem/1.16 var(--title);text-align:center;margin:0 0 .32rem}
 dialog p{margin:0 auto .3rem;line-height:1.5;text-align:center;text-wrap:pretty}
@@ -157,7 +173,7 @@ body.high{--deep:#10091e;--ivory:#fff;--edge:#fff7cd}
   .walkkey{font-size:.85rem}
   #speech{font-size:1rem}
   .touch .strip .start:has(.dirs) .back-btn{min-width:0}
-  dialog[open]{padding:1rem 1.3rem;max-width:min(92vw,38rem);gap:.46rem}
+  dialog:is([open],.fading){padding:1rem 1.3rem;max-width:min(92vw,38rem);gap:.46rem}
   dialog h2{font-size:1.5rem}
   .credit-text{gap:.2rem}
 }
@@ -318,7 +334,7 @@ dialog dd{max-width:55%}
 
 /* The paper label on the cassette. Keep every destination in reach
    even in a short landscape with the keyboard tucked away. */
-dialog[open]:has(.stops){max-width:min(92vw,34rem);padding:1.3rem;gap:1rem}
+dialog:is([open],.fading):has(.stops){max-width:min(92vw,34rem);padding:1.3rem;gap:1rem}
 dialog .j-card{display:flex;align-items:center;gap:1rem;padding:.5rem .86rem;color:#4b2631;margin:0;border-radius:6px;font-size:1.88rem;font-style:italic;letter-spacing:-.035em;background:linear-gradient(#f9e4b7 0%,#eed19e 83%,#dc824a 83% 89%,#b54f46 89% 95%,#488181 95%);box-shadow:inset 0 2px #ffefca}
 .j-card span{margin:0 auto;flex-shrink:0;padding-bottom:.14em}
 .j-card::before,.j-card::after{content:'';display:block;width:1.25rem;aspect-ratio:1;flex-shrink:0;border-radius:50%;margin-bottom:.24rem;background:radial-gradient(circle,#24162a 0 42%,transparent 44%),repeating-conic-gradient(#dbc6a2 0deg 14deg,#24162a 15deg 60deg);box-shadow:0 0 0 2px #2d1b2b,0 0 0 4px #866149,0 0 0 5px #ecbd7b}
@@ -331,7 +347,7 @@ dialog .stops{gap:.56rem;grid-template-columns:repeat(2,minmax(0,1fr))}
 .stops kbd{margin-left:auto;font-size:.8rem}
 .high dialog .j-card{color:#1e0f20;background:#fff6d5}
 @media(max-width:540px) {
-  dialog[open]:has(.stops){padding:1rem;gap:.82rem}
+  dialog:is([open],.fading):has(.stops){padding:1rem;gap:.82rem}
   dialog .j-card{font-size:1.62rem;gap:.5rem}
   .stops button{padding:.36em;gap:.5em;font-size:.94rem;min-height:3.4rem}
   .stops svg{width:28px}
@@ -342,12 +358,12 @@ dialog .stops{gap:.56rem;grid-template-columns:repeat(2,minmax(0,1fr))}
   .transport button{font-size:.93rem;padding:.5em}
 }
 @media(max-width:374px) {
-  dialog[open]:has(.stops){padding:.88rem;gap:.64rem}
+  dialog:is([open],.fading):has(.stops){padding:.88rem;gap:.64rem}
   dialog .stops{gap:.36rem}
   .stops button{font-size:.85rem;gap:.42em;min-height:2.92rem}
 }
 @media(orientation:landscape) and (max-height:580px) {
-  dialog[open]:has(.stops){max-width:min(94vw,40rem);padding:.88rem 1rem;gap:.68rem}
+  dialog:is([open],.fading):has(.stops){max-width:min(94vw,40rem);padding:.88rem 1rem;gap:.68rem}
   dialog .stops{grid-template-columns:repeat(3,minmax(0,1fr));gap:.47rem}
   .stops button{padding:.5rem;gap:.55rem;font-size:.95rem;min-height:3.2rem}
   .stops svg{width:28px}
@@ -357,7 +373,7 @@ dialog .stops{gap:.56rem;grid-template-columns:repeat(2,minmax(0,1fr))}
   .transport button,.tape-tools button{padding-block:.4rem}
 }
 @media(orientation:landscape) and (max-height:349px) {
-  dialog[open]:has(.stops){gap:.45rem;padding:.7rem .86rem}
+  dialog:is([open],.fading):has(.stops){gap:.45rem;padding:.7rem .86rem}
   .stops button{min-height:44px;font-size:.9rem}
   dialog .j-card{font-size:1.36rem}
 }
@@ -382,7 +398,7 @@ dialog .stops{gap:.56rem;grid-template-columns:repeat(2,minmax(0,1fr))}
 /* Let Stay here share the screen with all six voices. The way out
    shares a row with the title. Keep the original order on Tab. */
 @media (orientation:landscape) and (max-height:480px) and (min-width:20em){
-  dialog[open]:has(.parts){
+  dialog:is([open],.fading):has(.parts){
     grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;
     max-width:min(92vw,38rem,calc(96vw - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right))));
     max-height:calc(100dvh - 10px);padding:clamp(9px,3.4dvh,1rem) min(1rem,3vw)
@@ -415,7 +431,7 @@ dialog .stops{gap:.56rem;grid-template-columns:repeat(2,minmax(0,1fr))}
 /* Up to ten remembered gestures. Keep the last pair within reach on
    a short screen and preserve the order used by the stick and Tab. */
 @media (orientation:landscape) and (max-height:480px) and (min-width:464px){
-  dialog[open]:has(.moments){
+  dialog:is([open],.fading):has(.moments){
     display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
     max-width:min(92vw,42rem,calc(96vw - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right))));
     gap:.46rem;padding:.84rem .94rem;
@@ -431,11 +447,11 @@ dialog .stops{gap:.56rem;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 /* Put the actions within reach below the picture, even on a short phone. */
-dialog[open]:has(dl){grid-template-columns:repeat(2,minmax(0,1fr))}
+dialog:is([open],.fading):has(dl){grid-template-columns:repeat(2,minmax(0,1fr))}
 dialog:has(dl) :is(h2,p,dl){grid-column:1/-1}
 dialog:has(dl) dd{text-wrap:balance}
 @media(orientation:portrait) and (max-height:740px){
-  dialog[open]:has(dl){max-width:95vw;padding:.88rem;gap:.56rem}
+  dialog:is([open],.fading):has(dl){max-width:95vw;padding:.88rem;gap:.56rem}
   dialog:has(dl) h2{font-size:1.55rem}
   dialog:has(dl) p{margin:0;line-height:1.3}
   dialog dl>div{padding:.4rem 0}
@@ -443,7 +459,7 @@ dialog:has(dl) dd{text-wrap:balance}
   dialog dd{margin-left:.5em}
 }
 @media(orientation:landscape) and (max-height:max(610px,44em)) and (min-width:540px){
-  dialog[open]:has(dl){
+  dialog:is([open],.fading):has(dl){
     max-width:min(96vw,51rem,calc(100vw - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right)) - 1rem));
     padding:.75rem 1rem;gap:.55rem .82rem
   }
@@ -457,7 +473,7 @@ dialog:has(dl) dd{text-wrap:balance}
   dialog dd{margin-left:.45rem}
 }
 @media(orientation:landscape) and (max-height:max(360px,24em)) and (min-width:540px){
-  dialog[open]:has(dl){padding:.55rem .82rem;gap:.42rem;max-height:calc(100dvh - .92rem)}
+  dialog:is([open],.fading):has(dl){padding:.55rem .82rem;gap:.42rem;max-height:calc(100dvh - .92rem)}
   dialog:has(dl) h2{font-size:1.31rem}
   dialog:has(dl) p{font-size:.93rem}
   dialog dl{font-size:.91rem;column-gap:1.16rem}
@@ -526,7 +542,7 @@ dialog:has(dl) dd{text-wrap:balance}
 }
 /* Allow routes to stack, including long place names in the cassette. */
 @media (max-width:19.5em){
-  dialog[open],dialog[open]:has(.stops){padding:.72rem}
+  dialog:is([open],.fading),dialog:is([open],.fading):has(.stops){padding:.72rem}
   dialog h2,dialog .j-card{font-size:min(1.52rem,9vw)}
   .j-card::before,.j-card::after{width:min(1.1rem,5vw)}
   dialog .j-card{gap:5px;padding:.38rem .55rem}
@@ -536,7 +552,7 @@ dialog:has(dl) dd{text-wrap:balance}
   .adjust{grid-template-columns:1fr auto}
   .adjust input{grid-column:1/-1;grid-row:2}
   .check{overflow-wrap:anywhere}
-  dialog[open]:has(dl){grid-template-columns:1fr}
+  dialog:is([open],.fading):has(dl){grid-template-columns:1fr}
   dialog dt,dialog dd{overflow-wrap:anywhere}
 }
 @media (orientation:portrait) and (min-width:521px) and (max-width:32em){
@@ -614,7 +630,7 @@ dialog:has(dl) dd{text-wrap:balance}
 /* Keep the speaker notice and the mechanical caption above the buttons
    when a large text preference meets a low landscape window. */
 @media (orientation:landscape) and (max-height:16em){
-  .piano #words:has(#captions:not(:empty)){top:env(safe-area-inset-top)}
+  .piano #words:has(#captions:not(:empty)){top:env(safe-area-inset-top);width:35%}
   #speech{font-size:min(1rem,max(16px,7.2dvh))}
   #captions{font-size:min(.9rem,max(14px,6.3dvh))}
   .top button.symbol svg,.strip button.dir svg{max-height:32px;max-width:32px}
@@ -713,6 +729,18 @@ dialog:has(dl) dd{text-wrap:balance}
   .site:not(.late) .strip :is(.back-btn,.gold) kbd,
   .site.objects .start:has(.back-btn) .walkkey span{display:none}
 }
+/* Keep the hold instruction beside the fill even where the rest of the
+   keycaps give way to the picture or the host controls. */
+@media (orientation:landscape) and (max-width:50em) and (max-height:560px){
+  .pad.site .start:has(.back-btn) .walkkey{display:none}
+}
+@media (orientation:landscape) and (max-width:41em){
+  .pad .strip:has(.step-back) .walkkey{display:none}
+}
+@media (orientation:portrait) and (max-width:26em){
+  .pad #hud .start:has(.back-btn) .walkkey{font-size:min(.88rem,4vw);flex-direction:column;gap:2px;padding:.22em .38em}
+  .pad #hud [data-cmd=back]{font-size:min(1rem,4.6vw);padding-inline:.56em}
+}
 @media (orientation:landscape) and (max-height:400px){
   .site.credits .strip{padding-bottom:62px}
   .site .credit-text{gap:1.25dvh}
@@ -751,7 +779,7 @@ button.beckon:hover{border-color:#fff6c9;background:#5d3741}
   .transport .record-button kbd{display:none}
 }
 @media(orientation:landscape) and (max-height:320px) and (min-width:31em){
-  dialog[open]:has(.stops){
+  dialog:is([open],.fading):has(.stops){
     gap:5px;max-height:calc(100dvh - 10px);padding:.41rem .8rem
   }
   dialog:has(.stops) .j-card{margin-bottom:0}
@@ -805,7 +833,7 @@ body.returning #hud .top{--to-opacity:.84}
 /* One row for three sliders, then the switches in reading order.
    Keep vertical scrolling for larger text preferences. */
 @media (orientation:landscape) and (min-width:32em) and (max-height:38em){
-  dialog[open]:has(.settings-heading){
+  dialog:is([open],.fading):has(.settings-heading){
     max-width:min(96vw,43rem,100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);max-height:calc(100dvh - 14px);
     grid-template-columns:repeat(3,minmax(0,1fr));gap:6px clamp(12px,2.6vw,22px);
     padding:13px clamp(14px,2.45vw,22px)
@@ -820,6 +848,6 @@ body.returning #hud .top{--to-opacity:.84}
   dialog:has(.settings-heading) button:not(.close-settings){padding:.24em .46em}
 }
 @media (orientation:landscape) and (min-width:32em) and (max-height:302px){
-  dialog[open]:has(.settings-heading){max-height:calc(100dvh - 8px);padding-block:8px;row-gap:3px}
+  dialog:is([open],.fading):has(.settings-heading){max-height:calc(100dvh - 8px);padding-block:8px;row-gap:3px}
   .adjust input{height:32px}
 }

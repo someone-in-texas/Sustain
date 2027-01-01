@@ -5,7 +5,7 @@ import { notation } from './illustrations'
 import { Evening } from './evening'
 import type { Device } from './menu'
 import type { Game } from '../game/game'
-import { canShorten, outside, completed, inFocus, starTravel, witnessedStone } from '../game/state'
+import { canShorten, ease, outside, completed, inFocus, starTravel, witnessedStone } from '../game/state'
 import { backLabel, intent, nextLabel, pitches, voiceName } from '../game/story'
 
 const button=(id:string,label:string,svg:Parameters<typeof icon>[0],extra='',classes='',pressed?:boolean)=>
@@ -63,6 +63,33 @@ export class Surface {
   private watching=false
   private revealUntil=0
   private game?:Game
+  private fades=new Map<HTMLElement,{at:number;from:number;to:number;duration:number}>()
+  private line(node:HTMLElement,text:string,sign=''){
+    // Keep an outgoing line until the last frame. Never delay the live
+    // announcement or blink between two fast piano captions.
+    const visible=node.hasChildNodes()
+    let from=visible?Number(node.style.opacity||1):0
+    if(text){
+      node.textContent=text
+      if(sign)node.insertAdjacentHTML('afterbegin',sign)
+      if(node===this.speech)from=Math.min(from,.72)
+    }
+    const duration=!text ? .225 : node===this.speech ? .30 : .17
+    this.fades.set(node,{at:this.game!.s.t,from,to:text?1:0,duration})
+  }
+  private fadeLines(t:number,instant:boolean){
+    for(const [node,f] of this.fades){
+      const u=instant||f.from===f.to?1:ease((t-f.at)/f.duration)
+      if(u===1){
+        this.fades.delete(node)
+        if(!f.to){
+          node.replaceChildren()
+          if(node===this.cues)this.sounds.textContent=''
+        }
+        node.style.removeProperty('opacity')
+      }else node.style.opacity=String(f.from+(f.to-f.from)*u)
+    }
+  }
   wake(){
     this.lastInput=this.game?.s.t??0
     if(this.revealUntil){
@@ -87,11 +114,18 @@ export class Surface {
     const wake=()=>this.wake()
     for(const kind of ['pointermove','pointerdown','keydown','focusin'])document.addEventListener(kind,wake,{passive:true})
   }
-  paint(g:Game,device:Device,started:boolean,restored:boolean,soundDelay=0,padNote=-1) {
+  paint(g:Game,device:Device,started:boolean,restored:boolean,soundDelay=0,padNote=-1,guest=false,backFill=0) {
     const {s,settings:st}=g
     if(g!==this.game){
       // Remove the title immediately when switching to a saved picture.
       this.title.hidden=started
+      this.signature=''
+      this.fades.clear()
+      for(const line of [this.speech,this.cues]){
+        line.style.removeProperty('opacity')
+        line.replaceChildren()
+      }
+      this.lastCaption=this.lastNotice=this.sounds.textContent=''
       this.game=g
       this.lastInput=s.t
       this.turnUntil=0
@@ -203,7 +237,7 @@ export class Surface {
       const rightTop=find+(silent||final?'':sound)+(stage==='credits'||opening||final||stage==='exit'?'':button('hint','Hint','help'))+button('pause','Pause and settings','pause')
       const top='<div class="top"><div>'+leftTop+'</div><div>'+rightTop+'</div></div>'
       const E=pad?'A':key?'E':''
-      const Q=pad?'B':key?'Q':''
+      const Q=pad?'Hold B':key?'Q':''
       // Keep the footprint constant. A quick tap and a held thumb have
       // very different results, particularly beside the eight keys.
       const click=device==='mouse'&&!final
@@ -215,14 +249,13 @@ export class Surface {
       const walkPanel=touch?'<div class="dirs">'+flip('left','left','Walk left')+flip('right','right','Walk right')+'</div>':
         '<span class="walkkey">'+printed(pad?'Stick':'← →','Walk')+'</span>'
       let main='', directions='', extra=''
-      if(welcome) {
-        const choose=touch?'':E
-        main=btn('begin',printed(choose,'Continue'))+btn('confirm',printed(choose,'New playthrough'))
-      } else if(opening) {
-        directions=pad?btn('back',printed('B','Stand up'),'back-btn'):touch?'':walkPanel
-        main=go
+      if(opening) {
+        const choose=touch&&!pad?'':E
+        if(!welcome)directions=pad?btn('back',printed('Hold B','Stand up'),'back-btn'):touch?'':walkPanel
+        main=(welcome?btn('begin',printed(choose,'Continue'))+btn('confirm',printed(choose,'New playthrough')):go)+
+          btn('guest',printed(choose,'Play as guest'),'','aria-description="Start a fresh walk without saving progress."')
       } else if(stage==='credits'){
-        main='<div class="credit-text"><img src="./title.svg" alt="Sustain"><p>Made with GPT-6.3 Astra</p><p>Acoustic instruments from Versilian Studios<br>Additional music and sound by ElevenLabs</p><div>'+btn('again','Visit again','gold')+btn('confirm','Start over')+'</div></div>'
+        main='<div class="credit-text"><img src="./title.svg" alt="Sustain"><p>Made with GPT-6.3 Astra</p><p>Acoustic instruments from Versilian Studios<br>Additional music and sound by ElevenLabs</p><div>'+btn('again','Visit again','gold')+(guest?btn('title','Back to title'):btn('confirm','Start over'))+'</div></div>'
       } else if(final)main=stage==='foot'?pedalButton:''
       else if(silent){
         if(earliest)extra=btn('turnForward',icon('compass'),'star-gesture','aria-label="Turn the sky"')
@@ -249,7 +282,7 @@ export class Surface {
       }else{
         if(stage==='scope')directions=touch?'<div class="dirs">'+button('turnLeft','Turn left','ccw','','dir')+button('turnRight','Turn right','cw','','dir')+'</div>':
           '<span class="walkkey">'+(device==='mouse'?printed('↔','Drag to turn'):printed(pad?'Stick':'← →','Turn'))+'</span>'
-        else if(backLabel(s)&&act!==backLabel(s))directions=btn('back',printed(Q,backLabel(s)),'back-btn')
+        else if(backLabel(s)&&(act!==backLabel(s)||pad))directions=btn('back',printed(Q,backLabel(s)),'back-btn')
         if(!close)directions=walkPanel+directions
         if(instructions){
           const hotkey=device==='keyboard'?'F':''
@@ -264,7 +297,7 @@ export class Surface {
         }
         if(tapping)extra=this.knocks(g.tapsShown,g.patternSize)+extra
         if(stage==='scope')extra=btn('back',printed(Q,backLabel(s)),'step-back')+extra
-        main=(act?go:'')+pedalButton
+        main=(act&&!(pad&&s.onBench)?go:'')+pedalButton
       }
       const hud=this.surface.querySelector('#hud')!
       const focus=(document.activeElement as HTMLElement)?.dataset.cmd
@@ -286,6 +319,8 @@ export class Surface {
       this.lastLocation=''
       this.lastLimit=2
     }
+    if(backFill)this.surface.style.setProperty('--back-fill',String(backFill))
+    else if(this.surface.style.getPropertyValue('--back-fill'))this.surface.style.removeProperty('--back-fill')
     if(recorder){
       const label=tapeLabel(g)
       if(this.lastTape!==label.a11y){
@@ -325,8 +360,8 @@ export class Surface {
     if(this.lastLocation!==place){
       this.lastLocation=place
       const scene=late?'Sky':s.inside==='motel'?'Motel room':locations[place]
-      const lab=welcome?'Sustain. Continue your walk or choose New playthrough.':
-        opening?'Mountain station, summer 1997. '+(pad?'Press A to start the tape or B to stand up.':touch?'Start the tape, or tap the platform and choose Stand up.':'Press E to start the tape or use the arrows to walk.'):
+      const lab=welcome?'Sustain. Continue your walk, choose New playthrough or play as guest without saving.':
+        opening?'Mountain station, summer 1997. '+(pad?'Press A to start the tape or hold B to stand up.':touch?'Start the tape, or tap the platform and choose Stand up.':'Press E to start the tape or use the arrows to walk.')+' Play as guest to start without saving.':
         watching?'Your memories are playing. Tap the picture or press Escape to pause.':stage==='exit'?'Evening at the station.':earliest?invitation:
         stage==='chord'?'The brass pedal is down.':stage==='coda'?'Her hands settle on the low keys.':
         stage==='echo'?'The woman at the piano raises her hand to knock.':scene+'.'+(act?' '+act:'')
@@ -360,17 +395,19 @@ export class Surface {
     }
     if(words!==this.lastNotice){
       this.lastNotice=words
-      this.speech.textContent=words
+      this.line(this.speech,words)
     }
     if(caption+sign!==this.lastCaption){
       this.lastCaption=caption+sign
-      this.cues.textContent=caption
-      if(sign)this.cues.insertAdjacentHTML('afterbegin',sign)
-      this.sounds.textContent=caption
+      this.line(this.cues,caption,sign)
+      if(caption)this.sounds.textContent=caption
     }
+    // The walk's clock is stopped in Settings. Retire invalidated hints
+    // there, before the player sees the new controls.
+    if(this.fades.size)this.fadeLines(s.t,st.reduced||st.contrast||stage==='credits'||!!document.querySelector('dialog[open]'))
     // A pending audio permission can share these seconds with the
     // knocks. A player in silence still gets the changing count.
-    const prompt=words||(!started||final?'':earliest?invitation:silent?'':act)
+    const prompt=words||this.speech.textContent||(!started||final?'':earliest?invitation:silent?'':act)
     const count=tapping?g.tapsShown:stage==='echo'?s.echoCount:-1
     const announcement=started&&count>=0?prompt+(words?' ':prompt?'. ':'')+count+' of '+g.patternSize+' knocks.':prompt
     if(announcement!==this.lastIdentity) {

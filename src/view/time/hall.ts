@@ -124,6 +124,9 @@ function arcade(c: Ctx, s: Moment, p: Stage) {
   c.save()
   c.translate(Math.round(start),Math.round(yAt(start,0)))
   c.transform(w,p.rise*w,0,h*scale,0,0)
+  // Blend just the slanting timber. The lamps, posts and figures stay
+  // on the pixel grid even at the closest framing of an age.
+  c.imageSmoothingEnabled=true
   c.drawImage(texture.canvas,0,0,454+length,286,0,0,454+length,286)
   c.restore()
   c.save()
@@ -378,6 +381,7 @@ export function platform(c: Ctx, s: Moment, p: Stage) {
   c.transform(1,p.rise,0,p.height,0,0)
   // Continue the gravel into the newly exposed, cool-reflected foreground.
   wash(c,0,116,896,119,['#1e1429','#151026','#10142c'])
+  c.imageSmoothingEnabled=true
   c.drawImage(b.canvas,0,0,896,124)
   c.restore()
   const bench=p.project(516,278,0)

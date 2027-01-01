@@ -32,7 +32,7 @@
 .record-label svg path{color:var(--brass)}
 .high .my-tape small,.high .record-label{color:white}
 @media (orientation:landscape) and (max-height:30em){
-  dialog[open]:has(.record-label){gap:.4rem}
+  dialog:is([open],.fading):has(.record-label){gap:.4rem}
   .record-label{padding-block:.15rem;margin:0}
 }
 @media (max-width:30em),(orientation:landscape) and (max-height:21em){
@@ -65,7 +65,7 @@
   .comparison button{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);padding:.3rem;gap:.42rem}
 }
 @media(orientation:portrait) and (max-width:16em){
-  dialog[open]:has(.comparison){
+  dialog:is([open],.fading):has(.comparison){
     max-height:calc(100dvh - 12px);max-width:96vw;padding:.44rem;gap:.36rem
   }
   dialog:has(.comparison) button{padding:.32rem .23rem;line-height:1.15}
@@ -73,13 +73,13 @@
   .comparison{gap:.36rem}
 }
 @media(orientation:portrait) and (max-width:13em) and (max-height:21em){
-  dialog[open]:has(.comparison){padding:.28rem;gap:.26rem}
+  dialog:is([open],.fading):has(.comparison){padding:.28rem;gap:.26rem}
   dialog:has(.comparison) .j-card{font-size:1.07rem;padding:.14rem .28rem}
   dialog:has(.comparison) button{padding:.13rem .14rem;line-height:1.1}
   .comparison{gap:.26rem}
 }
 @media (orientation:landscape) and (min-width:30em) and (max-height:32em){
-  dialog[open]:has(.track-intro){
+  dialog:is([open],.fading):has(.track-intro){
     grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;
     width:min(95vw,41rem);max-width:95vw;max-height:calc(100dvh - 12px);
     padding:.5rem 1rem;gap:.4rem .73rem
@@ -100,7 +100,7 @@
   .track:not(:only-of-type) .grid{grid-template-columns:1fr}
 }
 @media (orientation:landscape) and (min-width:16em) and (max-height:32em){
-  dialog[open]:has(.comparison){
+  dialog:is([open],.fading):has(.comparison){
     grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;
     width:min(95vw,41rem);max-width:95vw;max-height:calc(100dvh - 12px);
     padding:.4rem .65rem;gap:.34rem .64rem
@@ -115,7 +115,7 @@
   .comparison button{grid-template-columns:minmax(0,1fr);gap:.24em}
 }
 @media (orientation:landscape) and (min-width:16em) and (max-height:12em){
-  dialog[open]:has(.comparison){padding:5px .38rem;gap:7px .42rem}
+  dialog:is([open],.fading):has(.comparison){padding:5px .38rem;gap:7px .42rem}
   dialog:has(.comparison) .j-card{font-size:1.1rem;padding:.12rem .28rem}
   dialog:has(.comparison) button{padding:.12rem .14rem;line-height:1.1}
   .comparison{gap:.42rem}
@@ -142,7 +142,7 @@ dialog .sleeve{
   .sleeve svg{max-height:1.2em}
 }
 @media(max-height:22em){
-  dialog[open]:has(.sleeve){padding-block:.64rem;gap:.44rem}
+  dialog:is([open],.fading):has(.sleeve){padding-block:.64rem;gap:.44rem}
   dialog .sleeve{padding:.33em .85em;font-size:.94rem}
   dialog .sleeve .bars{padding-block:0}
   .sleeve svg{max-height:1.25em}

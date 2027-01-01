@@ -15,20 +15,40 @@ function station(x=54,friendX=110,age:0|1|2|3=2){
 }
 const drink=(g:Game)=>g.drain().filter(q=>['soda','tab','sip','tray'].includes(q.type))
 test('stop just to the right of the machine and use it without sitting back down',()=>{
-  for(const age of [0,1,2,3] as const)for(const from of [60,152]){
+  for(const age of [0,1,2,3] as const)for(const from of [60,152])for(const stop of [107,120,123]){
     const g=station(from,110,age)
-    g.walkTo(107)
-    g.advance(1)
+    g.walkTo(stop)
+    g.advance(1.2)
     assert.equal(intent(g.s),'Try the machine')
     g.action('act')
     g.advance(2)
     assert.equal(g.s.mode,'walk')
-    assert.equal(g.x,54)
+    assert.ok(Math.abs(g.x-54)<1e-8)
     assert.equal(drink(g)[0]?.type,'soda')
   }
   assert.equal(station(40).target,'phone')
   assert.equal(station(109).target,'soda')
-  assert.equal(station(110).target,'piano')
+  assert.equal(station(123).target,'soda')
+  assert.equal(station(123.01).target,'piano')
+  assert.equal(station(152).target,'piano')
+})
+test('a few extra steps either side of the phone and tree still reach the same object',()=>{
+  for(const x of [-20,-12,44,46]){
+    const g=station(x)
+    assert.equal(g.target,'phone')
+    g.action('act');g.advance(1)
+    assert.equal(g.x,-4)
+    assert.ok(g.s.phoneAt>=0)
+  }
+  assert.equal(station(46.01).target,'soda')
+  for(const x of [285,294,394,403]){
+    const g=station(x)
+    assert.equal(g.target,'tree')
+    g.action('act');g.advance(1)
+    assert.equal(g.x,x<344?306:382)
+    assert.equal(g.s.history.traces.filter(q=>q.kind==='look').length,1)
+  }
+  assert.equal(station(404).target,undefined)
 })
 const reload=(g:Game)=>{
   const s=restore(JSON.parse(saveText(g.s)))

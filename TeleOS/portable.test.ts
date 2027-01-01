@@ -99,7 +99,7 @@ test('The current walk and first cassette travel together, preserving taps, note
   assert.equal(JSON.parse(rules).additionalProperties,false)
 })
 
-test('Restart waits for desktop confirmation, archives the old walk and retains the first tape',async()=>{
+test('A windowed file replacement waits for native confirmation and retains the first tape',async()=>{
   const saved=firstVisit()
   const mock=host(JSON.stringify(fresh(42)),JSON.stringify(saved))
   const store=await openWalk()
@@ -115,6 +115,24 @@ test('Restart waits for desktop confirmation, archives the old walk and retains 
   const b=walkBook(store)
   assert.equal(b.readStory()?.seed,71)
   assert.deepEqual(b.readStory(true)?.history,saved.history)
+})
+
+test('After both in-game confirmations a controller can restart the walk in the same full-screen cassette',async()=>{
+  const first=firstVisit()
+  const mock=host(JSON.stringify(fresh(42)),JSON.stringify(first))
+  mock.teleos.fullscreen=true
+  const store=await openWalk()
+  assert.ok(store)
+  const b=walkBook(store)
+  const inProgress=fresh(42)
+  inProgress.tape=true
+  assert.ok(b.save(inProgress))
+  assert.ok(await restartWalk(store,fresh(71),true))
+  const entry=(await mock.api.read()).entry
+  assert.equal(entry.saveId,'first')
+  assert.deepEqual(entry.payload,{story:walk(fresh(71)),first:walk(first)})
+  assert.equal(mock.recovery(),undefined)
+  assert.equal(b.readStory()?.tape,false)
 })
 
 test('Invalid and future recordings protect the full cassette. A legacy coordinate and three taps remain readable',async()=>{

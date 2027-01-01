@@ -1,8 +1,8 @@
 import type { Ctx, Light } from '../art/types'
-import type { Beyond } from '../game/memory'
+import type { Beyond, Trace } from '../game/memory'
 import { attention, clamp, Stage, smooth, type Moment, type Point } from './time/model'
 import { horizon, platform, guide } from './time/hall'
-import { years } from './time/figures'
+import { section as figure, years } from './time/figures'
 import { layer } from './time/paint'
 import { inscriptions, inspect } from './time/traces'
 import { causeway, reflection, streamers } from './time/path'
@@ -61,6 +61,14 @@ function preparePlatform(s:Moment,p:Stage) {
   b.restore()
 }
 
+// Tie each light to the object that made it, including the outgoing
+// light when a different gesture takes over the same patch of sky.
+function origin(p:Stage,m:Trace,finger:Point){
+  if(m.kind==='focus')return p.local(m.age,215,126)
+  if(m.kind==='walk')return p.local(m.age,157,277)
+  if(m.kind==='bounce'&&m.age===0)return p.local(m.age,132,256)
+  return finger
+}
 let lastSites:Origins|undefined
 function interior(b:Ctx,s:Moment,p:Stage,contacts?:ListeningMap,l?:Outlook,prepared?:Ctx){
   let sites=origins(s,p)
@@ -80,14 +88,7 @@ function interior(b:Ctx,s:Moment,p:Stage,contacts?:ListeningMap,l?:Outlook,prepa
   } else if(s.selected) {
     const m=s.selected
     const subject=figures?.find(f=>f.age===m.age)
-    if(subject) {
-      // Keep the origin registered to the physical gesture. At a walk
-      // the little arch begins on the boards under the loaded foot.
-      if(m.kind==='focus')sites[0]=p.local(m.age,215,126)
-      else if(m.kind==='walk')sites[0]=p.local(m.age,157,277)
-      else if(m.kind==='bounce' && m.age===0)sites[0]=p.local(m.age,132,256)
-      else sites[0]=subject.finger
-    }
+    if(subject)sites[0]=origin(p,m,subject.finger)
   }
   inscriptions(b,s,p)
   if (Math.abs(p.pan)>30 || l) {
@@ -146,6 +147,7 @@ function architecture(c: Ctx,s:Moment,p:Stage,contacts?:ListeningMap,l?:Outlook,
   // Keep the projected anchor and the extent in one coordinate system.
   // Rounding them separately can step a held wrist to the left and then
   // right again even during a perfectly smooth, one-way pullback.
+  c.imageSmoothingEnabled=k<1
   c.drawImage(b.canvas,l.x-448*k,l.y-l.base*k,896*k,360*k)
   c.restore()
   return lastSites
@@ -222,6 +224,7 @@ export function drawTime(ctx: Ctx, s: Beyond & Light, empty: HTMLCanvasElement,c
     const age=s.camera?.age??s.selected?.age
     const emphasis=s.reduced?0:s.camera?.amount??smooth(0,1,s.inspect)*strength
     let source:Point
+    let enlarge=(pt:Point)=>pt
     if (age!==undefined && emphasis>0) {
       const k=stage.keys(age)
       const offset=(k.x+s.distance-320)*.41*emphasis
@@ -234,10 +237,20 @@ export function drawTime(ctx: Ctx, s: Beyond & Light, empty: HTMLCanvasElement,c
       const y=93
       const left=x*(1-factor),top=y*(1-factor)
       ctx.drawImage(b.canvas,left,top,640*factor,360*factor)
-      const enlarge=(pt:Point)=>({x:left+pt.x*factor,y:top+pt.y*factor})
+      enlarge=(pt:Point)=>({x:left+pt.x*factor,y:top+pt.y*factor})
       contacts?.project(enlarge)
       source=enlarge(site)
     } else source=station(ctx,s,stage,contacts)
+    // Only the picture lingers. Hands, sound, captions and the saved
+    // position continue on a single clock with one current performance.
+    const previous=s.camera?.previous
+    if(previous&&!s.reduced){
+      const {mark,inspect:elapsed,opacity}=previous
+      const prior={...s,selected:mark,inspect:elapsed,selectionLight:opacity}
+      const finger=figure(prior,stage,mark.age).finger
+      inspect(ctx,prior,stage,enlarge(origin(stage,mark,finger)))
+    }
+    if(!s.reduced&&s.camera?.opacity!==undefined)ctx.globalAlpha*=s.camera.opacity
     inspect(ctx,s,stage,source)
   }
   if (turn<1) {

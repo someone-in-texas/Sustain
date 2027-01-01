@@ -1,5 +1,6 @@
 import type { Age, Ctx } from '../../art/types'
 import type { Trace } from '../../game/memory'
+import { wire as timing } from '../../game/timeline'
 import { clamp, smooth, type Moment, type Point } from './model'
 import { dot, filament, halo, light, line } from './paint'
 
@@ -179,7 +180,7 @@ export function kitchen(c:Ctx,s:Moment,m:Trace,x:number,y:number):Point {
   const t=s.reduced?0:s.inspect
   const wire:Wire=u=>round(y-8+(u-center)*.018-4*((u-center)/reach)**2+
     1.38*Math.sin((u-center)*Math.PI*2/pitch))
-  const phase=(t*.78%3.75-1)/1.62
+  const phase=(t*timing.speed%3.75-timing.start)/timing.length
   const bead=left+(right-left)*phase
   const aura=s.glow
   const path:Point[]=[]

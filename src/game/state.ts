@@ -2,7 +2,7 @@ import type { Age, Place, Ripple } from '../art/types'
 import type { History } from './memory'
 import type { Part } from './sound'
 import { emptyHistory, MIN_NOTES } from './timeline'
-import { ANCHORS as A, sodaEdge, STAGE } from './map'
+import { ANCHORS as A, phoneLeft, phoneEdge, sodaEdge, treeReach, STAGE } from './map'
 export type Mode = 'walk' | 'piano' | 'scope' | 'duet' | 'echo' | 'coda' | 'exit' | 'turn' | 'wide' | 'foot' | 'chord' | 'credits'
 export type RoomName = 'motel' | 'observatory'
 export type Destination = 'station' | 'motel' | 'lake' | 'ridge' | 'dome' | 'bench'
@@ -137,9 +137,12 @@ export function nearby(s:State): {id:Target;x:number;radius:number}[] {
     {id:'door',x:A.door,radius:40}, {id:'tv',x:A.tv,radius:45}, {id:'lamp',x:A.lamp,radius:31},
     {id:'bed',x:A.bed,radius:115}, {id:'ice',x:A.ice,radius:43},
   ] : [{id:'door',x:A.door,radius:46},{id:'lens',x:A.lens,radius:102},{id:'notes',x:506,radius:60}]
+  // Adjacent ranges meet at the painted edges. Simply increasing a radius
+  // would still hand the gap to whichever anchor happened to be nearer.
+  const span=(id:Target,left:number,right:number)=>({id,x:(left+right)/2,radius:(right-left)/2})
   const anchors: {id:Target;x:number;radius:number}[]=[
-    {id:'phone',x:A.phone,radius:26}, {id:'soda',x:A.soda,radius:sodaEdge-A.soda},
-    {id:'piano',x:A.piano,radius:68},{id:'tree',x:A.tree,radius:44},
+    span('phone',phoneLeft,phoneEdge),span('soda',phoneEdge,sodaEdge),
+    span('piano',sodaEdge,A.piano+68),{id:'tree',x:A.tree,radius:treeReach},
     {id:'bench',x:A.bench,radius:60},{id:'motel',x:A.motel,radius:82},
     {id:'dock',x:A.dock,radius:135},{id:'overlook',x:A.overlook,radius:72},
     {id:'observatory',x:A.observatory,radius:88},

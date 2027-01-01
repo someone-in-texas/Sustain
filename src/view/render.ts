@@ -67,6 +67,9 @@ export class Renderer {
   private readonly threshold=surfaces()
   private cut=-1
   private since=-20
+  private game?:Game
+  private indoors=false
+  private doorway=false
   private cropId=0
   camera=0
   crop:Crop={x:0,y:0,zoom:1}
@@ -95,11 +98,14 @@ export class Renderer {
     const end=s.mode==='foot'||s.mode==='chord'||s.mode==='credits'
     const close=(s.mode==='piano' && (s.age!==0||s.tape)) || s.mode==='echo'||s.mode==='coda'
     const kind=end?2:close?1:0
-    if(this.cut!==g.cut||this.cropId!==kind){
-      if(this.cut>=0){
+    if(this.game!==g||this.cut!==g.cut||this.cropId!==kind){
+      this.doorway=this.game===g&&!!s.inside!==this.indoors
+      this.indoors=!!s.inside
+      if(this.game===g){
         this.previous.drawImage(this.canvas,0,0)
         this.since=s.t
-      }
+      }else this.since=-20
+      this.game=g
       this.cut=g.cut
       this.cropId=kind
     }
@@ -109,7 +115,7 @@ export class Renderer {
     const {s}=g
     const first=this.cut<0
     const previous=this.camera
-    const continuous=this.cut===g.cut
+    const continuous=this.game===g&&this.cut===g.cut
     this.framing(g)
     const frame=this.stage
     const light=lightFor(g)
@@ -148,7 +154,8 @@ export class Renderer {
       out.drawImage(this.threshold.canvas,0,0)
       out.globalAlpha=1
     }
-    const mix=ease((s.t-this.since)/(g.settings.reduced?.15:g.arrivedFrom?.44:s.mode==='walk'&&s.t-s.rabbitAt<.75?.35:.65))
+    const duration=g.settings.reduced?.15:g.arrivedFrom?.44:this.doorway?1.12:s.mode==='walk'&&s.t-s.rabbitAt<.75?.35:.65
+    const mix=ease((s.t-this.since)/duration)
     if(mix<1){
       out.globalAlpha=1-mix
       out.drawImage(this.previous.canvas,0,0)

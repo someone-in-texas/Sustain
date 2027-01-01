@@ -5,6 +5,7 @@ import { toyAtHand } from '../../art/character'
 import { porchCat } from '../../art/trail/neighbours'
 import { trailY } from '../../art/trail/route'
 import { collarBeat, nearby, watch } from '../../game/glance'
+import { springFlight, walkingLight } from '../../game/timeline'
 import { drawSpiral } from '../../art/valley'
 import { kitchen } from './kitchen'
 import { ages, attention, bounceTimes, clamp, dice, itinerary, keyX, keyTimes, mix, score, smooth, TAU, travelLength, waterLength, type Moment, type Point, type Stage } from './model'
@@ -187,7 +188,7 @@ function quilt(c:Ctx,s:Moment,m:Trace,x:number,y:number) {
   const path:Point[]=[]
   for(let j=0;j<count;j++) {
     const since=s.inspect-times[j]
-    const length=j<count-1? Math.min(.79,times[j+1]-times[j]) : .79
+    const length=j<count-1? Math.min(springFlight,times[j+1]-times[j]) : springFlight
     const progress=s.reduced ? 1 : clamp((since-.036)/Math.max(.12,length-.04))
     if(s.reduced || since>=0) {
       spot=ridge(j,progress)
@@ -344,7 +345,7 @@ function walking(c:Ctx,s:Moment,m:Trace,x:number,y:number) {
     }
     filament(c,path,water?'#88e6f0':isWalk?'#ffdda2':'#e8ad7c','#fc7b35',.9,s.glow)
     if(main) {
-      const i=Math.round(n*(s.reduced ? 1 : clamp(s.inspect/Math.min(3,m.duration||1))))
+      const i=Math.round(n*(s.reduced ? 1 : clamp(s.inspect/walkingLight(m))))
       const tip=path[i]
       light(c,tip.x,tip.y,1,s.glow)
     } else if(!isWalk && step.duration>.8)light(c,path[0].x,path[0].y,.48,s.glow)

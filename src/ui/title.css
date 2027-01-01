@@ -1,5 +1,4 @@
-/* The station and lettering are the same on both visits. Give the
-   returning visitor just two choices in the light below the platform. */
+/* The same station greets a returning player and a guest. */
 body.welcome:not(.high) #wordmark{
   filter:drop-shadow(0 2px 1px #36102c) drop-shadow(0 1px 10px #472050) drop-shadow(0 0 18px #ffc77168)
 }
@@ -9,32 +8,49 @@ body.welcome:not(.high,.calm) #wordmark{
 @keyframes lamps{
   to{filter:drop-shadow(0 2px 1px #36102c) drop-shadow(0 1px 10px #472050) drop-shadow(0 0 27px #ffbc59aa)}
 }
-.welcome #hud .actions{gap:clamp(9px,1.1vw,19px)}
-.welcome #hud .actions button{
-  min-width:clamp(10rem,13vw,15rem);padding-inline:.85em;white-space:nowrap;
+/* A single keycap follows the choice, even when the row stacks. */
+.opening #hud .actions{gap:clamp(8px,1.1vw,19px)}
+.opening #hud .actions button{
+  min-width:clamp(11.8em,14vw,17em);padding-inline:.85em;white-space:nowrap;
   border-color:#ffcf8899;background:#180e22ef;color:#ffdfa8
 }
-.welcome #hud .actions:not(:focus-within) [data-cmd=begin],
-.welcome #hud .actions button:focus{
+.opening #hud .actions:not(:focus-within) button:first-child,
+.opening #hud .actions button:focus{
   background:#ffda96;color:#32172a;border-color:#ffecbc;
   box-shadow:inset 0 1px 0 #fff3bd,0 2px 0 #7c3e32,0 0 23px #f39b5138
 }
-.welcome #hud .actions kbd{display:none}
-.welcome #hud .actions:not(:focus-within) [data-cmd=begin] kbd,
-.welcome #hud .actions button:focus kbd{display:inline-block}
+.opening #hud .actions kbd{display:none}
+.opening #hud .actions:not(:focus-within) button:first-child kbd,
+.opening #hud .actions button:focus kbd{display:inline-block}
 @media(hover:hover){
-  .welcome #hud .actions button:hover{border-color:#fff0b9;filter:brightness(1.15)}
+  .opening #hud .actions button:hover{border-color:#fff0b9;filter:brightness(1.15)}
 }
-@media(orientation:portrait) and (max-width:520px){
-  .welcome #hud .actions{flex-direction:column}
-  .welcome #hud .actions button{width:min(72vw,15rem)}
-  .welcome #hud .strip{bottom:max(8dvh,env(safe-area-inset-bottom))}
+@media(orientation:landscape) and (max-width:42em), (orientation:landscape) and (max-height:380px) {
+  .opening #hud .actions button{min-width:0;padding-inline:.6em;font-size:min(1rem,3.05vw,5.5dvh)}
+  .opening #hud .strip{gap:6px;left:min(0px,50% - 50vw);right:min(0px,50% - 50vw)}
 }
-@media(max-width:610px) and (orientation:landscape), (max-height:445px){
-  .welcome #hud .actions button{min-width:0;padding-inline:1em}
+@media(orientation:landscape) and (max-width:31em) {
+  .opening:not(.pad) #hud .start{display:none}
+  .opening.pad #hud .back-btn{font-size:min(.9rem,2.8vw);padding-inline:.38em}
+  .opening #hud .actions button{padding-inline:.42em}
+  .opening #hud .actions button kbd{display:none!important}
 }
-@media(orientation:portrait) and (min-aspect-ratio:9/10) and (max-width:520px){
-  .welcome #hud .strip{bottom:max(5dvh,env(safe-area-inset-bottom))}
-  .welcome #hud .actions{flex-direction:row}
-  .welcome #hud .actions button{width:auto;min-width:0;padding-inline:.7em;font-size:min(3.8vw,1rem)}
+@media(orientation:portrait){
+  .opening.pad #hud .start:has(.back-btn){display:flex;order:1}
+  .opening.pad #hud .back-btn{font-size:min(1rem,4.6vw);padding-block:.4em}
+  .opening #hud .strip{bottom:max(8dvh,env(safe-area-inset-bottom))}
+  .opening #hud .actions{flex-direction:column}
+  .opening #hud .actions button{min-width:0;width:min(79vw,15rem);font-size:min(1rem,4.8vw)}
 }
+@media(orientation:portrait) and (min-aspect-ratio:3/4){
+  .opening #hud .strip{bottom:max(2.5dvh,env(safe-area-inset-bottom))}
+  .opening #hud .actions{flex-direction:row;gap:1vw}
+  .opening #hud .actions button{width:auto;padding-inline:.49em;font-size:min(3.6vw,1rem)}
+  .opening #hud .actions button kbd,.opening #hud .actions button.gold::before{display:none!important}
+}
+@media(orientation:portrait){
+  .site.opening #hud .strip{bottom:max(8dvh,62px,env(safe-area-inset-bottom))}
+}
+dialog button[aria-disabled=true]{cursor:default}
+body:not(.high,.calm) dialog button{transition:opacity .2s ease}
+body:not(.high) dialog button[aria-disabled=true]{opacity:.62}

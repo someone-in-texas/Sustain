@@ -16,13 +16,14 @@ If the game is already in **MyCartridges**, use **All Games → Refresh Library*
 
 Tap **A** five times on the wood. Leave a little space between the taps if you like. The recorder keeps the pauses. You can listen back or try again with **X → My tape**.
 
-Play at least eight notes before taking the train. Press **Y** to stop recording at that point or play on. The tape holds 24 notes. **B** gets you up from the piano before you walk.
+Play at least eight notes before taking the train. Press **Y** to stop recording at that point or play on. The tape holds 24 notes. Hold **B** until the gold line fills to stand up. Let go early to stay at the piano.
 
 | On the controller | In the game |
 | --- | --- |
 | Left stick or D-pad | Walk after standing up, turn, or choose an item in a menu |
 | A | Use the object nearby, play a note, or confirm |
-| B | Stand up, step away, or close a menu |
+| Hold B for 2 seconds | Stand up, step away or leave a room |
+| Tap B | Close a menu. Give a new bench or departure choice one second to open. |
 | X | Open the cassette |
 | Y | Stop recording after eight notes, or start and stop walking hands-free while standing |
 | D-pad ← → | Move between moments when the time slider appears |
@@ -37,13 +38,17 @@ Use the letters printed on a Switch-style controller. The [keyboard and pointer 
 
 On supported controllers you can feel the knocks, the pedal and the train. **Pause → Settings → Controller rumble** changes this independently of the sound. Rumble starts off with reduced motion and stays optional. The game works without a vibration motor.
 
-Progress saves automatically. Return from Home and choose **Resume**, or choose **Continue** after closing and reopening the game. To start over, choose **New playthrough**. Read the warning, then use a mouse or keyboard in a window to confirm. The first finished tape stays with you.
+Progress saves automatically. Return from Home and choose **Resume**, or choose **Continue** after closing and reopening the game. **Play as guest** starts a separate walk without saving progress or changing your preferences. Choose **Back to title** in Pause or at the credits to end the guest session.
+
+To start over with a controller, choose **New playthrough** or **Start over**. Wait three seconds. Choose **Start a new walk** and press **A**, then choose **Replace this walk** and press **A** again. Both prompts start on **Keep this walk**. The first finished tape stays with you.
 
 ### Move your tape
 
 With TeleOS Universal Saves 1, **Settings → Save Data** shows one **Cassette**. It contains the current walk and the first finished recording, including your timing. Export that file to take both to another computer. Controller rumble, volume and other device preferences stay on this computer. Use a mouse or keyboard in a window for file transfers or deletion. Check the destination before replacing anything.
 
-On first launch TeleOS can offer to copy your existing walk. In TeleOS 3.0.2, review the walk and first finished recording together. Later changes to the originals can go into pinned Save History. The originals stay in place. If you decline on that first visit or use an older console without the save service, progress continues in local game storage. Once managed, starting over also asks for TeleOS confirmation and keeps the previous cassette in Save History.
+On first launch TeleOS can offer to copy your existing walk. In TeleOS 3.0.2, review the walk and first finished recording together. Later changes to the originals can go into pinned Save History. The originals stay in place. If you decline on that first visit or use an older console without the save service, progress continues in local game storage.
+
+On a controller or in full screen, starting over updates the current walk inside the same cassette. It leaves no separate copy in Save History. Export the cassette first if you want to keep an unfinished walk. In a window, restarting with a mouse or keyboard uses TeleOS confirmation and puts the previous managed cassette in Save History.
 
 ## Rebuild the cartridge
 

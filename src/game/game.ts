@@ -16,7 +16,7 @@ import { drinkCues, pushTime, reachTime, sharing, sipStart, sipEnd, traySpot } f
 import { Glance, collarBeat } from './glance'
 import { Strings } from './strings'
 import { outing } from './outings'
-import { currentMemory, framing, pullback, sequence, type Sequence } from './sequence'
+import { currentMemory, framing, pullback, resumeSequence, sequence, timeAtScale, type Sequence } from './sequence'
 
 export const still=():Axes=>({horizontal:0,vertical:0,travel:0})
 const fx:Partial<Record<SoundCue,string>>={
@@ -139,7 +139,10 @@ export class Game {
       state.selected=state.history.traces.findIndex(wheelVisit)
       if(state.selected>=0)state.voice=1
     }
-    if(this.sequencing&&this.selection)this.queueMoment(this.selection,true)
+    if(this.sequencing){
+      resumeSequence(this.program,state)
+      if(this.selection)this.queueMoment(this.selection,true)
+    }
     // Older visits saved after the turn predate the automatic journey.
     // Keep an already reached galaxy free to explore. Resume a partial
     // pullback from the closest point on the new camera path.
@@ -147,8 +150,8 @@ export class Game {
       if(state.mode==='wide'){
         state.opened=true
         state.angle=1
-        let t=0
-        while(t<38&&pullback(t,false)<state.scale)t+=1/60
+        const t=timeAtScale(state.scale)
+        state.modeT=t
         state.sequenceTime=this.program.wide+t
       }else if(state.angle===1)this.startSequence()
       else state.opened=false
@@ -178,7 +181,8 @@ export class Game {
   // A note can ring under the menu. The tape and timed performances
   // must stop with their picture, including any contact already queued.
   get canPlayUnderMenu(){
-    return sideActions.has(this.s.mode)&&!this.preview&&!this.plan.length&&
+    return (sideActions.has(this.s.mode)||this.s.mode==='wide'&&this.browsing)&&
+      !this.preview&&!this.plan.some(q=>q.queued||q.type==='knock')&&
       !(this.s.mode==='piano'&&tapping(this.s))
   }
   get pull(){return cap((this.s.t-this.s.pullAt)/1.08)}

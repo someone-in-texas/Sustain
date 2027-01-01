@@ -1,5 +1,6 @@
 import { cap, outside } from '../game/state'
 import { atTape, canFinish, tapping } from '../game/tape'
+import { backLabel } from '../game/story'
 import { pedalHit, walkingHit } from './pick'
 import { still } from '../game/game'
 import type { Axes } from '../game/state'
@@ -19,6 +20,7 @@ export interface Host {
   flush():void
   started:boolean
   restored:boolean
+  guest:boolean
 }
 const keyMap:Record<string,string>={
   ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'up',KeyA:'walkLeft',KeyD:'walkRight',
@@ -27,7 +29,7 @@ const keyMap:Record<string,string>={
 }
 const direction=new Set(['left','right','turnLeft','turnRight','walkLeft','walkRight','up','down'])
 const mapStick=(v=0)=>Math.abs(v)<.22?0:Math.sign(v)*cap((Math.abs(v)-.22)/.78)
-const padCommands:Record<number,string>={0:'act',1:'back',2:'cassette',3:'auto',4:'pedal',5:'pedal',6:'pedal',7:'pedal',8:'home',9:'pause',10:'hint'}
+const padCommands:Record<number,string>={0:'act',2:'cassette',3:'auto',4:'pedal',5:'pedal',6:'pedal',7:'pedal',8:'home',9:'pause',10:'hint'}
 function buttons(p:Gamepad){return p.buttons.map(b=>b.value>.54||b.pressed)}
 const fields='button:enabled,input:enabled'
 const arrows:Record<string,number>={ArrowUp:-1,ArrowDown:1,ArrowLeft:-2,ArrowRight:2}
@@ -74,6 +76,8 @@ export class Input {
   private analog={x:0,y:0}
   private padLock=false
   private padIndex=-1
+  private leaving?:{action:string;since:number}
+  get backFill(){return this.leaving?cap((performance.now()-this.leaving.since)/2000):0}
   // Off the ends of the eight keys, A carries on with the tune.
   // This is a cursor, not a note or part of a saved performance.
   padNote=-1
@@ -124,21 +128,26 @@ export class Input {
   }
   private begin(device:Device,cmd?:string){
     this.host.sync(performance.now())
+    this.leaving=undefined
     if(device!=='pad')this.padNote=-1
     this.host.device=device
-    if(!this.atTitle&&cmd!=='pause'&&cmd!=='mute')this.host.start()
+    if(!this.atTitle&&cmd!=='guest'&&cmd!=='pause'&&cmd!=='mute')this.host.start()
   }
   private get atTitle(){return this.host.restored&&!this.host.started}
   private chooseTitle(){
     const selected=document.activeElement?.closest<HTMLButtonElement>('#hud .actions button')
-    this.host.run(selected?.dataset.cmd??'begin')
+    const cmd=selected?.dataset.cmd??(this.atTitle?'begin':'act')
+    if(cmd==='act')this.host.start()
+    this.host.run(cmd)
   }
   private titleDirection(v:number){
-    const choices=document.querySelectorAll<HTMLButtonElement>('#hud .actions button')
-    const next=document.activeElement===choices[1]?0:document.activeElement===choices[0]||v>0?1:0
+    const choices=Array.from(document.querySelectorAll<HTMLButtonElement>('#hud .actions button'))
+    const index=choices.findIndex(button=>button===document.activeElement)
+    const next=(Math.max(0,index)+Math.sign(v)+choices.length)%choices.length
     choices[next]?.focus({preventScroll:true})
   }
   reset(preservePedal=false){
+    this.leaving=undefined
     const pedal=[...this.held.values()].includes('pedal')
     this.held.clear()
     this.touches.clear()
@@ -150,6 +159,7 @@ export class Input {
   boundary(){
     const g=this.game
     if(g.serial===this.serial)return
+    this.leaving=undefined
     this.padNote=-1
     this.serial=g.serial
     if(g.busy||outside(g.s)||g.s.mode==='echo'||g.s.mode==='coda')this.reset()
@@ -222,6 +232,10 @@ export class Input {
       keyMap[e.code]??(/^Digit[1-8]$/.test(e.code)?'key/'+(Number(e.code.at(-1))-1):'')
     if(!cmd||cmd==='take'&&!atTape(h.game.s))return
     if(h.dialog.open) {
+      if(document.activeElement?.ariaDisabled==='true'&&(cmd==='act'||cmd==='pedal')){
+        e.preventDefault()
+        return
+      }
       if(e.repeat&&(cmd==='act'||cmd==='pedal')){e.preventDefault();return}
       if(arrows[e.code]){
         if((document.activeElement as HTMLInputElement)?.type==='range')return
@@ -245,6 +259,10 @@ export class Input {
     if((e.target as HTMLElement)?.closest('button,input,select,textarea,[contenteditable=true]') && ['Space','Enter','NumpadEnter'].includes(e.code))return
     e.preventDefault()
     if(e.repeat)return
+    if(!h.started&&(e.code==='ArrowUp'||e.code==='ArrowDown'||document.activeElement?.closest('#hud .actions button'))){
+      if(arrows[e.code]){this.titleDirection(arrows[e.code]);return}
+      if(cmd==='act'){this.chooseTitle();return}
+    }
     this.begin('keyboard',cmd)
     if(this.atTitle){
       if(arrows[e.code])this.titleDirection(arrows[e.code])
@@ -282,7 +300,7 @@ export class Input {
     const y=(e.clientY-rect.top)*360/rect.height
     if(!began){
       // Let a first touch on the recorder or keyboard mean the same as E.
-      // The returning title has two explicit, separate choices.
+      // A returning player chooses a walk explicitly.
       if(!h.restored && h.game.s.mode==='piano' && x>=138&&x<=268&&y>=120&&y<=230)h.game.action('act')
       h.flush()
       return
@@ -399,11 +417,27 @@ export class Input {
     }
   }
   private releasePad(){
+    this.leaving=undefined
     for(const k of [...this.held.keys()])if(k.startsWith('g'))this.release(k)
     this.padKeys=[]
     this.padNote=-1
     this.noteStick=0
     this.analog={x:0,y:0}
+  }
+  // An exit belongs to the interaction where B went down. Neither a
+  // short tap nor carrying the button into a different room can leave it.
+  private holdBack(){
+    const h=this.host,action=backLabel(this.game.s)
+    if(!this.padKeys[1]&&action&&!this.game.busy){
+      this.leaving={action,since:performance.now()}
+      h.surface.wake()
+    }
+    if(this.leaving?.action!==action)this.leaving=undefined
+    if(this.backFill<1)return
+    this.leaving=undefined
+    h.start()
+    h.run('back')
+    this.reset(true)
   }
   poll(){
     if(!navigator.getGamepads)return
@@ -412,6 +446,7 @@ export class Input {
     if(!p){if(this.padIndex>=0){this.padIndex=-1;this.releasePad()}return}
     const h=this.host
     const down=buttons(p)
+    if(!down[1])this.leaving=undefined
     const x=down[14]?-1:down[15]?1:mapStick(p.axes[0])
     const y=down[12]?-1:down[13]?1:mapStick(p.axes[1])
     if(p.index!==this.padIndex){this.releasePad();this.padLock=true;this.padIndex=p.index}
@@ -428,6 +463,7 @@ export class Input {
     }
     const press=(i:number)=>down[i]&&!this.padKeys[i]
     if(h.dialog.open) {
+      if(x||y||down.some(Boolean))h.device='pad'
       if(press(1)||press(9)||press(2))h.run('dismiss')
       else if(press(0))(document.activeElement as HTMLElement)?.click()
       else {
@@ -441,19 +477,20 @@ export class Input {
         }
         this.menuVector=v
       }
-    } else if(this.atTitle){
+    } else if(this.atTitle||h.game.s.mode==='credits'||!h.started&&(x||y||press(0)||down[1])){
       if(x||y||down.some(Boolean))h.device='pad'
       const v=y<-.45?-1:y>.45?1:x<-.45?-2:x>.45?2:0
       if(press(9))h.run('pause')
       else if(press(0)){this.chooseTitle();this.reset(true)}
+      else if(down[1]&&!h.started&&!this.atTitle)this.holdBack()
       else if(v&&v!==this.menuVector)this.titleDirection(v)
       this.menuVector=v
     } else {
       if(x||y||down.some(Boolean)){h.device='pad';if(!press(9))h.start()}
       const {s}=h.game
-      // B gets up. A held direction, even across the fifth knock, never
-      // carries her off the bench or into a walk as she stands.
+      // A direction held through the fifth knock stays on the piano.
       const seated=s.mode==='piano'
+      const serial=h.game.serial
       this.analog={x:h.game.browsing?mapStick(p.axes[0]):x,y}
       if(h.game.browsing&&(press(14)||press(15)))h.run(press(14)?'earlier':'later')
       const playable=h.started&&seated&&!tapping(s)
@@ -475,7 +512,7 @@ export class Input {
         if(press(i))this.press('g'+i,i===0&&playable&&this.padNote>=0?'key/'+this.padNote:cmd)
         else if(!down[i]&&this.padKeys[i])this.release('g'+i)
       }
-      if(seated&&h.game.s.mode==='walk')this.reset()
+      if(down[1]&&!h.dialog.open&&h.game.serial===serial)this.holdBack()
     }
     this.padKeys=down
   }

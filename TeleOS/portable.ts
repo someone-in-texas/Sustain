@@ -73,12 +73,14 @@ export function walkBook(managed:Managed|null):Book {
 export function windowed(){
   return !document.fullscreenElement && !(window.TeleOS as {fullscreen?:boolean}|undefined)?.fullscreen
 }
-export async function restartWalk(store:Managed,next:State) {
-  if(!windowed() || !await store.flush(0))return false
+export async function restartWalk(store:Managed,next:State,inPlace=false) {
+  if((!inPlace&&!windowed()) || !await store.flush(0))return false
   const tape=current(store)
   // The native confirmation retires the old identity and preserves it in
   // Save History. A new performance keeps the first completed recording.
-  if(tape && !await store.erase(0))return false
+  // Two in-game confirmations replace just the walk in the existing
+  // cassette. File deletion is a separate, windowed desktop operation.
+  if(tape && !inPlace && !await store.erase(0))return false
   try{
     store.setItem(SAVE,JSON.stringify({story:walk(next),first:tape?.first??null}))
     return await store.flush(0)

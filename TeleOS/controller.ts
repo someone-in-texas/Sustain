@@ -17,6 +17,7 @@ declare global { interface Window { TeleOS?:Bridge } }
 const track=new ContactTrack()
 const key='sustain.controller.rumble'
 let preference:boolean|undefined
+const guestRumble=new WeakMap<Host['game'],boolean>()
 let pad:ConsolePad|null=null
 
 function forget() {
@@ -59,7 +60,8 @@ export function player(host:Host):readonly (Gamepad|null)[] {
 }
 
 export const shoulder=()=>pad?.switchLayout?'L':'LB'
-const enabled=(host:Host)=>preference??!host.game.settings.reduced
+const rumble=(host:Host)=>guestRumble.get(host.game)??preference
+const enabled=(host:Host)=>rumble(host)??!host.game.settings.reduced
 
 export function contacts(host:Host,frame:SoundState,cues:Cue[]) {
   const bridge=window.TeleOS
@@ -77,14 +79,9 @@ export function menuExtras(host:Host,page:Page) {
   track.pause(host.game.s.t)
   if(page==='confirm'){
     const text=host.dialog.querySelector('p')
-    const replace=host.dialog.querySelector<HTMLButtonElement>('[data-cmd="reset"]')
     if(text){
-      text.textContent=bridge.saves?
-        'A new walk replaces this one. TeleOS will ask you again and keep the previous cassette in Save History.':
-        'A new walk replaces this one. Your first finished walk stays on this device.'
-      text.append(' Use a mouse or keyboard in a window to start over.')
+      text.textContent='A new walk replaces this one. Your first finished walk stays on this device.'
     }
-    if(replace)replace.setAttribute('data-teleos-windowed','')
   }
   if(page==='settings'){
     const label=document.createElement('label')
@@ -93,6 +90,7 @@ export function menuExtras(host:Host,page:Page) {
     const input=label.querySelector('input')!
     input.checked=enabled(host)
     input.addEventListener('input',()=>{
+      if(host.guest){guestRumble.set(host.game,input.checked);return}
       preference=input.checked
       if(!preference)track.clear()
       try { localStorage.setItem(key,preference?'on':'off') } catch { /* session only */ }
@@ -101,7 +99,7 @@ export function menuExtras(host:Host,page:Page) {
     // including a change made in this very dialog.
     const reduce=host.dialog.querySelector<HTMLInputElement>('[data-setting="reduced"]')
     reduce?.addEventListener('input',()=>{
-      if(preference===undefined)input.checked=!reduce.checked
+      if(rumble(host)===undefined)input.checked=!reduce.checked
     })
     host.dialog.querySelector('.pairs')?.append(label)
   }

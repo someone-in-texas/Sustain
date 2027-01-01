@@ -16,10 +16,6 @@ const adapter='import { player, contacts, menuExtras, shoulder } from "/TeleOS/c
 const hooks={
   'src/ui/input.ts':[
     ['Array.from(navigator.getGamepads())','Array.from(player(this.host))'],
-    // Pad navigation may inspect the warning. It may never synthesize the
-    // desktop click that starts over, even if a mouse left the button focused.
-    ['else if(press(0))(document.activeElement as HTMLElement)?.click()',
-     "else if(press(0)){const el=document.activeElement as HTMLElement;if(el?.dataset.cmd!=='reset')el?.click()}"],
   ],
   'src/ui/surface.ts':[
     ["pad?'LB':","pad?shoulder():"],
@@ -34,20 +30,25 @@ const hooks={
     ['readonly book=new Book()','readonly book=walkBook(managed)'],
     ['this.input=new Input(this)',[
       'this.input=new Input(this)',
-      'managed?.checkpoint(()=>{if(this.started&&!this.latest&&!resetting&&!this.book.save(this.game.s))throw Error("Checkpoint unavailable")})',
+      'managed?.checkpoint(()=>{if(this.started&&!resetting&&!this.capture())throw Error("Checkpoint unavailable")})',
       'window.addEventListener("teleos:suspend",()=>{if(this.started&&!this.dialog.open)this.open("resume")})',
       'window.addEventListener("teleos:resume",()=>{this.now=performance.now();this.input.reset(true)})'
     ].join('\n    ')],
-    ['private save(){','private save(){if(managed?.waiting||resetting)return true'],
+    ['private save(){','private save(){if(managed?.waiting)return true'],
+    // restartWalk already flushed the new cassette at the station. Mark
+    // that checkpoint as saved when loading it, even on a slow device.
+    ['return this.capture()','return resetting||this.capture()'],
     ['run(cmd:string) {','run(cmd:string) {if(managed?.waiting||resetting)return'],
     ['sync(now:number) {','sync(now:number) {if(managed?.waiting||resetting){this.now=now;return}'],
     ['private loop=()=>{','private loop=()=>{if(managed?.waiting||resetting){this.now=performance.now();requestAnimationFrame(this.loop);return}'],
-    ["if(this.menuPage!=='confirm')return",[
-      "if(this.menuPage!=='confirm'||!windowed())return",
+    ["this.controllerRestart=page==='confirm'&&this.device==='pad'",
+     "this.controllerRestart=page==='confirm'&&(this.device==='pad'||!windowed())"],
+    ["if(this.book.changed()){this.open('elsewhere');return}",[
+      "if(this.book.changed()){this.open('elsewhere');return}",
       "if(managed){",
       "  const next=fresh(newSeed())",
       "  resetting=true",
-      "  void restartWalk(managed,next).then(ok=>{",
+      "  void restartWalk(managed,next,cmd==='replace').then(ok=>{",
       "    if(!ok)return",
       "    this.latest=undefined",
       "    this.load(new Game(next,g.settings))",

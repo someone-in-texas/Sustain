@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {Game,still} from '../src/game/game'
 import {fresh,voiceIds} from '../src/game/state'
 import {restore,saveText} from '../src/game/storage'
-import {keyTimes,threads} from '../src/game/timeline'
+import {bounceTimes,emptyHistory,keyTimes,record,rhythm,springFlight,threads} from '../src/game/timeline'
+import {framing,pullback,resumeSequence,sequence} from '../src/game/sequence'
 import {menu} from '../src/ui/menu'
 import {passage} from '../src/audio/score'
 
@@ -108,6 +109,38 @@ test('one turn plays the whole walk in order, with her actual performance and on
     assert.deepEqual(g.s.history.keys,old.keys)
     assert.equal(g.drain().filter(q=>q.type==='note').length,0)
   }
+})
+
+test('the next light rises as the last recedes, after all the contacts have landed',()=>{
+  const h=emptyHistory()
+  h.knocks=[.41,1.95,.57,2.4]
+  record(h,0,'station','knock',0,152,1,'knock')
+  for(const t of [8,9.2,9.96,10.52,11.32,13.2,14])
+    record(h,0,'motel','bounce',t,140,1,'bounce')
+  record(h,0,'trail','collar',17,153,1,'look')
+  record(h,1,'observatory','focus',65,282,1,'turn')
+  const seq=sequence(h)
+  const [knock,bunny,cat,wheel]=seq.memories
+  assert.ok(bunny.at-knock.at>rhythm(h.knocks).at(-1)!)
+  const landed=bunny.at+bounceTimes(h,bunny.mark).at(-1)!+springFlight
+  assert.ok(cat.at-landed>0&&cat.at-landed<1)
+  assert.ok(bunny.end>cat.at)
+  assert.equal(framing(seq,landed)!.opacity,1)
+  for(const dt of [0,.16,.48]){
+    const f=framing(seq,cat.at+dt)!
+    assert.equal(f.age,0)
+    assert.equal(f.amount,1)
+    assert.equal(f.light,1)
+    assert.equal(f.previous?.mark,bunny.mark)
+    assert.ok(f.opacity>0&&f.opacity<1)
+    assert.ok(Math.abs(f.previous!.opacity+f.opacity-1)<1e-10)
+  }
+  assert.equal(framing(seq,bunny.end)!.previous,undefined)
+  const between=framing(seq,cat.end)!
+  assert.ok(between.age>0&&between.age<1)
+  assert.ok(wheel.at-cat.end>0&&wheel.at-cat.end<1)
+  assert.equal(framing(seq,wheel.at)!.previous,undefined)
+  assert.ok(Math.abs(seq.end-seq.wide-42)<1e-10)
 })
 
 test('a held direction, drag, second tap, walking, reduced motion and reload all leave control with the visitor',()=>{
@@ -242,6 +275,61 @@ test('a jump from an age without a recorded gesture can still land on the whole 
   g.seek(platform)
   assert.equal(g.currentStop,platform)
   assert.equal(g.selection,undefined)
+})
+
+test('older, slower bookmarks keep their phrase, the next unheard memory and their distance',()=>{
+  const g=arrive(24,true)
+  const seq=sequence(g.s.history)
+  g.rotate(1)
+  const i=seq.memories.findIndex(q=>q.mark.kind==='play')
+  const tune=seq.memories[i],next=seq.memories[i+1]
+  g.advance(tune.at+1.58)
+  const expected=keyTimes(g.s.history,tune.mark).filter(k=>k.at>g.s.inspect)
+  // The previous version left longer rests. Its saved time no longer
+  // names the same picture, but the trace and elapsed notes still do.
+  g.s.sequenceTime+=4.25
+  const mid=reopen(g)
+  assert.equal(mid.selection?.kind,'play')
+  assert.equal(mid.s.inspect,g.s.inspect)
+  assert.ok(Math.abs(mid.s.sequenceTime-(tune.at+g.s.inspect))<.001)
+  mid.advance(next.at-mid.s.sequenceTime+.2)
+  assert.deepEqual(mid.drain().filter(q=>q.type==='note').map(q=>q.key),expected.map(q=>q.key))
+  g.s.inspect=next.at-tune.at+1
+  g.s.sequenceTime=tune.at+4.25+g.s.inspect
+  const tail=reopen(g)
+  assert.equal(tail.selection?.kind,'play')
+  tail.advance(.05)
+  assert.deepEqual(tail.selection,next.mark)
+  assert.equal(tail.drain().filter(q=>q.type==='note').length,0)
+  tail.advance(seq.wide-tail.s.sequenceTime+17.1)
+  const scale=tail.s.scale
+  tail.s.sequenceTime+=19.82
+  const far=reopen(tail)
+  assert.equal(far.s.mode,'wide')
+  assert.equal(far.s.scale,scale)
+  far.advance(.001)
+  assert.ok(far.s.scale>=scale)
+  assert.ok(Math.abs(far.s.scale-pullback(17.101,false))<1e-7)
+  assert.equal(far.browsing,false)
+  far.advance(25)
+  assert.equal(far.browsing,true)
+})
+
+test('restoring an older pullback at a stop never reverses the camera for a frame',()=>{
+  const s=fresh(1997)
+  s.mode='wide'
+  const seq=sequence(s.history)
+  for(const reduced of [true,false]){
+    for(const t of [5,10,12,18,23,25.8,31,38]){
+      s.modeT=t-.031
+      s.sequenceTime=seq.wide+21.4+t
+      s.scale=pullback(t,reduced)
+      resumeSequence(seq,s)
+      const next=pullback(s.sequenceTime-seq.wide+.001,reduced)
+      assert.ok(next>=s.scale)
+      assert.ok(Math.abs(next-pullback(t+.001,reduced))<1e-6)
+    }
+  }
 })
 
 test('reopening during her tune continues only the remaining contacts and keeps the pullback locked',()=>{

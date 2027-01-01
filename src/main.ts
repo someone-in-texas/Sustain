@@ -30,6 +30,7 @@ export class Application {
   device:Device=matchMedia('(pointer:coarse)').matches?'touch':'keyboard'
   started=false
   restored=false
+  guest=false
   // Keep a moving station on the title without advancing a single
   // frame of the saved walk or showing its last picture to a new player.
   private title?:Game
@@ -41,6 +42,10 @@ export class Application {
   private now=0
   private menuPage?:Page
   private menuMusic=false
+  private choiceUntil=0
+  private restartAt=0
+  private controllerRestart=false
+  private menuFade?:Animation
   private lastSave=-1
   private lastTime=-1
   private idlePhase=0
@@ -68,7 +73,10 @@ export class Application {
     // A touch that opens the dialog can send a delayed click to a different
     // control under the finger. Accept only contacts begun in the open menu.
     let menuContact=false
-    document.addEventListener('pointerdown',()=>{menuContact=this.dialog.open},true)
+    document.addEventListener('pointerdown',event=>{
+      if(this.dialog.open)this.device=event.pointerType==='mouse'?'mouse':'touch'
+      menuContact=this.dialog.open&&!this.choiceUntil&&!(event.target instanceof Element&&event.target.closest('[aria-disabled=true]'))
+    },true)
     this.dialog.addEventListener('click',event=>{
       if(!menuContact && event.detail!==0){
         event.stopImmediatePropagation()
@@ -86,10 +94,11 @@ export class Application {
       if(!key||!(key in this.game.settings))return
       Object.assign(this.game.settings,{[key]:el.type==='checkbox'?el.checked:el.valueAsNumber})
       if(el.type==='range')el.parentElement!.querySelector('output')!.textContent=Math.round(el.valueAsNumber*100)+'%'
-      this.book.preferences(this.game.settings)
+      if(!this.guest)this.book.preferences(this.game.settings)
       this.draw()
     })
     const hide=()=>{
+      this.input.reset(true)
       if(this.started && !this.dialog.open && this.game.s.mode!=='credits')this.open('resume')
       if(this.menuMusic||this.title){
         this.menuMusic=false
@@ -98,7 +107,7 @@ export class Application {
       if(this.started)this.save()
     }
     const checkTab=()=>{
-      if(document.hidden||this.menuPage==='elsewhere'||!this.book.changed())return
+      if(this.guest||document.hidden||this.menuPage==='elsewhere'||!this.book.changed())return
       // A tab waiting at Continue can simply show the latest frame.
       // If someone was playing, offer to keep their own walk as well.
       if(!this.started&&!this.dialog.open)this.follow(false)
@@ -141,17 +150,25 @@ export class Application {
     }
   }
   private open(page:Page){
-    if(!this.dialog.open) {
+    const first=!this.dialog.open
+    if(first) {
       this.input.reset(true)
-      const soft=page==='pause'||page==='cassette'
-      this.dialog.classList.toggle('soft',soft)
+      const soft=page!=='resume'&&page!=='elsewhere'
       this.menuMusic=!!this.title||soft&&this.started&&this.game.canPlayUnderMenu
       if(!this.menuMusic)this.sound.pause()
       if(this.started&&page!=='elsewhere'&&!this.save())page='elsewhere'
     }
     this.menuPage=page
+    this.dialog.dataset.page=page
     const scene=this.title??this.game
-    this.dialog.innerHTML=menu(page,scene,this.device,this.book.available,this.book.readStory(true),this.started,this.restored,this.latest?.s)
+    this.dialog.innerHTML=menu(page,scene,this.device,this.book.available,this.first,this.started,this.restored,this.latest?.s,this.guest)
+    const choice=page==='bench'||page==='leave'
+    this.choiceUntil=choice?performance.now()+1000:0
+    if(choice)for(const button of this.dialog.querySelectorAll('button'))button.ariaDisabled='true'
+    this.controllerRestart=page==='confirm'&&this.device==='pad'
+    this.restartAt=page==='confirm'?performance.now()+3000:0
+    if(page==='replace')this.input.reset(true)
+    this.updateMenu(performance.now())
     if(page==='pause') {
       // A request for a still picture. Leave live announcements for the
       // player’s actions and the words at the foot of the screen.
@@ -162,14 +179,58 @@ export class Application {
       this.dialog.append(picture)
       this.dialog.setAttribute('aria-describedby',picture.id)
     } else this.dialog.removeAttribute('aria-describedby')
-    if(!this.dialog.open)this.dialog.showModal()
+    this.menuFade?.cancel()
+    this.dialog.inert=false
+    this.dialog.classList.remove('fading')
+    if(first)this.dialog.showModal()
+    if(!scene.settings.reduced&&!scene.settings.contrast){
+      const duration=choice?620:first&&(page==='pause'||page==='cassette')?900:280
+      this.menuFade=this.dialog.animate({opacity:[first||choice?0:.55,1]},
+        {duration,easing:'cubic-bezier(.2,.66,.3,1)'})
+    }
     this.dialog.scrollTop=0
     this.dialog.querySelector<HTMLElement>('button:not(.close-settings),input')?.focus({preventScroll:true})
   }
+  private updateMenu(now:number){
+    if(this.choiceUntil&&now>=this.choiceUntil){
+      this.choiceUntil=0
+      for(const button of this.dialog.querySelectorAll('button'))button.removeAttribute('aria-disabled')
+    }
+    if(!this.restartAt)return
+    // A player can pick up a controller after opening the warning with
+    // a mouse. Keep the safe default and require two separate decisions.
+    if(this.device==='pad')this.controllerRestart=true
+    const left=Math.ceil((this.restartAt-now)/1000)
+    if(this.controllerRestart){
+      const button=this.dialog.querySelector<HTMLButtonElement>('[data-cmd=reset]')!
+      const label=left>0?'Start a new walk · Wait '+left+'s':'Start a new walk'
+      if(button.textContent!==label){
+        button.textContent=label
+        if(left>0)button.ariaDisabled='true'
+        else button.removeAttribute('aria-disabled')
+      }
+    }
+    if(left<=0)this.restartAt=0
+  }
   private close() {
+    const fade=this.dialog.open&&!this.game.settings.reduced&&!this.game.settings.contrast
+    const opacity=fade?getComputedStyle(this.dialog).opacity:'0'
+    this.menuFade?.cancel()
     this.dialog.close()
+    // Hand focus and sound back immediately. Fade the same, now inert,
+    // window on engines that drop a closed dialog from the top layer.
+    if(fade){
+      const dialog=this.dialog
+      dialog.inert=true
+      dialog.classList.add('fading')
+      const finish=this.menuFade=dialog.animate({opacity:[opacity,'0']},{duration:260,easing:'ease-out'})
+      finish.onfinish=()=>{
+        if(this.menuFade===finish)dialog.classList.remove('fading')
+      }
+    }
     this.menuMusic=false
     this.menuPage=undefined
+    this.choiceUntil=this.restartAt=0
     this.game.dismissChoice()
     this.input.reset(true)
     this.renderer.canvas.focus({preventScroll:true})
@@ -179,10 +240,15 @@ export class Application {
     this.flush()
     this.draw()
   }
+  // All checkpoints, including a host suspension, use this same boundary.
+  private get first(){return this.guest?null:this.book.readStory(true)}
+  private capture(){
+    return this.guest||!!this.latest||this.book.save(this.game.s)
+  }
   private save(){
     this.lastSave=this.game.checkpoint
     this.lastTime=this.game.s.t
-    return !!this.latest||this.book.save(this.game.s)
+    return this.capture()
   }
   private follow(play:boolean){
     const walk=this.book.readStory()
@@ -190,14 +256,17 @@ export class Application {
     this.latest=undefined
     this.load(new Game(walk,this.book.settings(this.game.settings.reduced)),play)
   }
-  private load(game:Game,play=true){
+  private load(game:Game,play=true,restored=!play){
     this.sound.dispose()
     this.sound=createAudio()
     this.game=game
-    this.restored=!play
-    this.title=play?undefined:new Game(fresh(game.s.seed),game.settings)
+    this.restored=restored
+    this.title=restored?new Game(fresh(game.s.seed),game.settings):undefined
     this.started=false
+    this.idlePhase=0
     this.lastSave=-1
+    this.input.reset(true)
+    this.input.padNote=-1
     if(this.dialog.open)this.close()
     else this.draw()
     if(!play){this.titleAudio();return}
@@ -215,7 +284,7 @@ export class Application {
       this.blockedAt===undefined?0:Math.max(0,t-this.blockedAt-.33)
     const scene=this.title??this.game
     scene.refreshHint(this.device)
-    this.surface.paint(scene,this.device,this.started,this.restored,delayed,this.input.padNote)
+    this.surface.paint(scene,this.device,this.started,this.restored,delayed,this.input.padNote,this.guest,this.input.backFill)
   }
   private draw(){
     this.renderer.draw(this.title??this.game)
@@ -223,6 +292,7 @@ export class Application {
   }
   run(cmd:string) {
     const g=this.game
+    if(this.choiceUntil)return
     this.surface.wake()
     if(this.menuPage==='elsewhere'){
       if(cmd==='temporary'){this.book.stayHere();this.close()}
@@ -233,12 +303,28 @@ export class Application {
       this.surface.tryKeys()
     if(cmd==='dismiss'||cmd==='closeSettings'){this.close();return}
     const s=g.s
+    if(cmd==='guest'){
+      if(this.started||this.dialog.open)return
+      this.guest=true
+      const visit=new Game(fresh(newSeed()),{...g.settings})
+      visit.say('Guest walk · Progress won’t be saved.')
+      this.load(visit)
+      return
+    }
+    if(cmd==='title'&&this.guest){
+      if(this.menuPage!=='endGuest'&&s.mode!=='credits'){this.open('endGuest');return}
+      const saved=this.book.readStory()
+      this.guest=false
+      this.load(new Game(saved??fresh(newSeed()),this.book.settings(matchMedia('(prefers-reduced-motion:reduce)').matches)),false,!!saved)
+      return
+    }
+    if(this.guest&&(cmd==='confirm'||cmd==='reset'||cmd==='replace'))return
     if(this.title&&!this.dialog.open&&!['begin','confirm','pause','mute','enableSound'].includes(cmd))return
     if(this.started&&g.sequencing&&!this.dialog.open&&!['pause','mute','enableSound'].includes(cmd))return
     if(!g.browsing&&(cmd==='traces'||cmd.startsWith('trace/')||cmd.startsWith('seek/')||
       cmd==='earlier'||cmd==='later'||cmd==='replayTurn'||cmd==='cassette'&&s.mode==='turn'))return
     if(s.mode==='credits'&&this.started&&(cmd==='act'||cmd==='again')){
-      const first=this.book.readStory(true)
+      const first=this.first
       if(first?.mode==='credits'&&first.seed!==(this.latest??g).s.seed){
         this.open('replay')
         return
@@ -251,7 +337,7 @@ export class Application {
       return
     }
     if(this.menuPage==='replay'&&s.mode==='credits'&&(cmd==='original'||cmd==='recent')){
-      const first=cmd==='original'?this.book.readStory(true):null
+      const first=cmd==='original'?this.first:null
       if(cmd==='original'&&first?.mode!=='credits'){this.close();return}
       const current=this.latest??g
       this.latest=first?current:undefined
@@ -310,8 +396,13 @@ export class Application {
       else this.open(cmd as Page)
       return
     }
-    if(cmd==='reset'){
-      if(this.menuPage!=='confirm')return
+    if(cmd==='reset'||cmd==='replace'){
+      if(this.menuPage!==(cmd==='reset'?'confirm':'replace'))return
+      if(cmd==='reset'&&(this.controllerRestart||this.device==='pad')){
+        if(performance.now()>=this.restartAt)this.open('replace')
+        return
+      }
+      if(this.book.changed()){this.open('elsewhere');return}
       this.latest=undefined
       this.load(new Game(fresh(newSeed()),g.settings))
       return
@@ -324,7 +415,7 @@ export class Application {
     } else if(cmd==='hint')g.showHint(this.device)
     else if(cmd==='mute'){
       g.settings.mute=!g.settings.mute
-      this.book.preferences(g.settings)
+      if(!this.guest)this.book.preferences(g.settings)
       if(this.started&&!g.settings.mute)void this.sound.unlock()
       if(this.title)this.titleAudio()
     } else if(cmd.startsWith('go/')) {
@@ -355,7 +446,10 @@ export class Application {
       if(this.game.checkpoint!==this.lastSave||this.game.s.t-this.lastTime>=5){
         if(!this.save()){this.open('elsewhere');return}
       }
-      if(this.game.shouldConfirm)this.open('bench')
+      if(this.game.shouldConfirm){
+        this.draw()
+        this.open('bench')
+      }
     }
   }
   sync(now:number) {
@@ -372,6 +466,7 @@ export class Application {
     this.flush()
   }
   private loop=()=>{
+    if(this.dialog.open)this.updateMenu(performance.now())
     this.input.poll()
     const now=performance.now()
     if(!this.dialog.open && !document.hidden){

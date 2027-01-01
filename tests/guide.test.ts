@@ -7,7 +7,7 @@ test('the piano names the D-pad, the play button and the separate step before wa
   const g=new Game()
   g.action('act');g.action('assist');g.advance(3)
   assert.match(g.helpText('pad'),/D-pad.*A plays.*B to stand up.*stick to walk/)
-  assert.match(controlGuide('pad',g),/D-pad ← →.*Choose a note.*B<\/dt><dd>Stand up/)
+  assert.match(controlGuide('pad',g),/D-pad ← →.*Choose a note.*Hold B for 2 seconds<\/dt><dd>Stand up/)
   assert.doesNotMatch(g.helpText('keyboard'),/D-pad/)
 })
 

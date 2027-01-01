@@ -1,6 +1,6 @@
 [![Sustain. A girl at an upright piano on a mountain railway platform at sunset. A stuffed rabbit leans against her backpack.](media/Sustain-Poster.png)](#teaser)
 
-[Watch the teaser · 15 seconds](#teaser) &nbsp; · &nbsp; [Walkthrough](#walkthrough) &nbsp; · &nbsp; [Download the game](https://github.com/someone-in-texas/Sustain/releases/download/v1.2.0/Sustain-site.zip)
+[Watch the teaser · 15 seconds](#teaser) &nbsp; · &nbsp; [Walkthrough](#walkthrough) &nbsp; · &nbsp; [Download the game](https://github.com/someone-in-texas/Sustain/releases/download/v1.4.0/Sustain-site.zip)
 
 # Sustain
 
@@ -20,7 +20,7 @@ https://github.com/user-attachments/assets/97d5b689-2269-4dac-a5d7-e43e04bf19ac
 
 ## Play on your computer
 
-Download [Sustain-site.zip](https://github.com/someone-in-texas/Sustain/releases/download/v1.2.0/Sustain-site.zip), unzip it and open a terminal in the folder with `index.html`. If you have Python 3, run
+Download [Sustain-site.zip](https://github.com/someone-in-texas/Sustain/releases/download/v1.4.0/Sustain-site.zip), unzip it and open a terminal in the folder with `index.html`. If you have Python 3, run
 
 ```sh
 python3 -m http.server 4173 --bind 127.0.0.1
@@ -28,7 +28,7 @@ python3 -m http.server 4173 --bind 127.0.0.1
 
 Open [the station](http://127.0.0.1:4173/). To stop the server, press Control-C.
 
-Returning to the station? Choose **Continue** to pick up where you left off. **New playthrough** asks before replacing your walk. Your first finished visit and settings stay in that browser at that address. The recorder remembers your timing and the keys you play. It never uses a microphone.
+Returning to the station? Choose **Continue** to pick up where you left off. **Play as guest** starts a separate walk without saving progress or changes to settings. To replace your current walk with a controller, choose **New playthrough**, wait three seconds and confirm twice. Your first finished visit stays in that browser at that address. The recorder remembers your timing and the keys you play. It never uses a microphone.
 
 ## At the piano
 
@@ -40,7 +40,7 @@ Returning to the station? Choose **Continue** to pick up where you left off. **N
 | Stop recording after eight notes | S | Y |
 | Listen or try again | T | X, then My tape |
 | Let it ring | Hold Space | Shoulder or trigger |
-| Get up or step away | Q | B |
+| Get up, step away or leave a room | Q | Hold B for 2 seconds |
 | Places and choices | C | X |
 | Walk hands-free | W | Y while standing |
 | Move along the time slider when it appears | [ and ] | D-pad ← → |
@@ -61,7 +61,7 @@ Two minutes with Sustain, narrated and captioned. The film leaves the ending for
 
 https://github.com/user-attachments/assets/eaa9b1fb-38c9-4842-8925-8f44b86d1a06
 
-[Download in 1080p with captions](https://github.com/someone-in-texas/Sustain/releases/download/v1.2.0/Sustain-Walkthrough-Captioned.mp4) &nbsp; · &nbsp; [Narrated version](https://github.com/someone-in-texas/Sustain/releases/download/v1.2.0/Sustain-Walkthrough.mp4) &nbsp; · &nbsp; [Subtitle file](https://github.com/someone-in-texas/Sustain/releases/download/v1.2.0/Sustain-Walkthrough.srt) &nbsp; · &nbsp; [Teaser in 1080p](https://github.com/someone-in-texas/Sustain/releases/download/v1.2.0/Sustain-Teaser.mp4)
+[Download in 1080p with captions](https://github.com/someone-in-texas/Sustain/releases/download/v1.4.0/Sustain-Walkthrough-Captioned.mp4) &nbsp; · &nbsp; [Narrated version](https://github.com/someone-in-texas/Sustain/releases/download/v1.4.0/Sustain-Walkthrough.mp4) &nbsp; · &nbsp; [Subtitle file](https://github.com/someone-in-texas/Sustain/releases/download/v1.4.0/Sustain-Walkthrough.srt) &nbsp; · &nbsp; [Teaser in 1080p](https://github.com/someone-in-texas/Sustain/releases/download/v1.4.0/Sustain-Teaser.mp4)
 
 ## Build from source
 

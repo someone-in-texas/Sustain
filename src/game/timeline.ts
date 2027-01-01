@@ -5,6 +5,11 @@ export const MAX_TRACES = 224
 export const MIN_NOTES = 8
 export const KEY_PHRASE = 24
 const BOUNCE_PHRASE = 7
+// The camera waits for these small movements to finish on the same
+// clock as the drawings. A short bounce can end at the next contact.
+export const springFlight=.79
+export const wire={speed:.78,start:1,length:1.62}
+export const walkingLight=(m:Trace)=>Math.min(3,m.duration||1)
 export const emptyHistory = (): History => ({
   traces: [], elapsed: [0,0,0,0,0,0], distances: [0,0,0,0,0,0],
   knocks: [], keys: [], lake: 0, bounces: 0, casts: 0, exchange: 'none', whistle: false,

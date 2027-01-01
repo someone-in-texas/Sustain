@@ -70,7 +70,8 @@ export function light(c: Ctx, x:number, y:number, strength:number, glow:number, 
   c.globalAlpha = a
 }
 
-/** Variable-radius pixel ridges keep winged strokes clear on a native grid. */
+/** The lit paths share coverage between neighbouring pixels. Keep a
+ * narrow glint on the native grid, and the solid ridge without glow. */
 export function filament(c: Ctx, path: Point[], color:string, aura:string, opacity:number, glow:number) {
   if (!path.length || opacity < .004) return
   const a = c.globalAlpha, op = c.globalCompositeOperation
@@ -80,8 +81,8 @@ export function filament(c: Ctx, path: Point[], color:string, aura:string, opaci
     c.lineCap = 'round'
     c.lineJoin = 'round'
     c.beginPath()
-    c.moveTo(path[0].x, path[0].y)
-    for (let i=1; i<path.length; i++) c.lineTo(path[i].x,path[i].y)
+    c.moveTo(path[0].x+.5, path[0].y+.5)
+    for (let i=1; i<path.length; i++) c.lineTo(path[i].x+.5,path[i].y+.5)
     c.strokeStyle = aura
     c.lineWidth = 8
     c.globalAlpha = b * .15 * glow
@@ -90,8 +91,12 @@ export function filament(c: Ctx, path: Point[], color:string, aura:string, opaci
     c.globalAlpha = b * .39 * glow
     c.stroke()
     c.globalCompositeOperation = op
+    c.strokeStyle = color
+    c.lineWidth = 1.1
+    c.globalAlpha = b
+    c.stroke()
   }
-  c.globalAlpha = b
+  c.globalAlpha = glow > .01 && path.length>1 ? b*.22 : b
   c.fillStyle = color
   // Group adjacent pixels on the same row into one fill. A reversal or
   // crossing still paints twice in the original order at the same alpha.

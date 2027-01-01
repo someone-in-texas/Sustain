@@ -39,11 +39,11 @@ export function voiceName(s:State,i:number) {
 export function backLabel(s:State) {
   switch(s.mode){
     case 'scope':return 'Step back'
-    case 'walk':return s.inside?'Go out':''
+    case 'walk':return s.onBench?'Stand up':s.inside?'Go out':''
     case 'piano':return s.retaking?'Check take':'Stand up'
     case 'duet':return 'Step away'
     case 'wide':return 'See the years'
-    case 'turn':return s.selected>=0?'Full view':''
+    case 'turn':return s.selected>=0?'Full view':s.reached&&world(s.pos)!==0?'Center view':''
     default:return ''
   }
 }
@@ -98,8 +98,9 @@ export function hint(s:State,toggle=false,device:Device='keyboard'):string {
         'Try five taps. The first rhythm stays on the tape until you choose a new one.'
       if(tapping(s))return 'Knock '+(patternSize(s)===5?'five':'three')+' times on the wood. Take your time between taps.'
       if(canFinish(s))return 'Stop recording to keep these notes, or keep playing. '+pedal+' to let a note ring.'
-      if(s.age===0&&notesLeft(s))return notesLeft(s)+' before the train. '+(device==='pad'?'Use the D-pad to choose a note. A plays it. Press B to stand up, then use the stick to walk.':s.noteCount?pedal+' to let a note ring.':'Try any key or use Next note.')
-      if(device==='pad')return 'Use the D-pad to choose a note. A plays it. Press B to stand up, then use the stick to walk.'
+      if(device==='pad')return (s.age===0&&notesLeft(s)?notesLeft(s)+' before the train. ':'')+
+        'Use the D-pad to choose a note. A plays it. Hold B to stand up, then use the stick to walk.'
+      if(s.age===0&&notesLeft(s))return notesLeft(s)+' before the train. '+(s.noteCount?pedal+' to let a note ring.':'Try any key or use Next note.')
       if(s.age===0&&keysOnTape(s))return pedal+' to let a note ring. My tape lets you listen back or try again.'
       if(s.noteCount)return 'Next note follows the tune. '+pedal+' to let it ring.'
       return 'Play any key, or use Next note to follow the tune.'

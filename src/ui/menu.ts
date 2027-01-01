@@ -8,7 +8,7 @@ import { threads } from '../game/timeline'
 import { atTape, canFinish, notesLeft, tapping } from '../game/tape'
 import { sleeve, takePanel } from './recordings'
 import { outing } from '../game/outings'
-export type Page = 'cassette' | 'pause' | 'settings' | 'confirm' | 'controls' | 'bench' | 'traces' | 'resume' | 'take' | 'leave' | 'replay' | 'elsewhere'
+export type Page = 'cassette' | 'pause' | 'settings' | 'confirm' | 'replace' | 'endGuest' | 'controls' | 'bench' | 'traces' | 'resume' | 'take' | 'leave' | 'replay' | 'elsewhere'
 export type { Device }
 const glyph = {
   list:'<path d="M8 5h13M8 12h13M8 19h13"/><path stroke-width="3" d="M3 5h.1M3 12h.1M3 19h.1"/>',
@@ -65,11 +65,11 @@ export function controlGuide(device:Device,g:Game) {
       if(assist&&!pointer&&!(pad&&s.retaking))add(pad?'X then A':'F',assist)
       const back=g.guiding?'':backLabel(s)
       if(back){
-        const effect=s.retaking?'Listen to this take':mode==='piano'?'Explore when you like':mode==='scope'?'Leave the eyepiece':
+        const effect=s.retaking?'Listen to this take':mode==='piano'||s.onBench?'Explore when you like':mode==='scope'?'Leave the eyepiece':
           mode==='duet'?'Walk along the shore':mode==='wide'?'To the platform':
           late?'Stop replaying':'Leave the room'
-        if(s.retaking)add(pointer?back:pad?'B or X':'T, Q or C',pointer?effect:back)
-        else add(pointer?back:pad?'B':late?'Q':'Q or ↓',pad&&mode==='piano'?'Stand up, then use the stick to walk':pointer?effect:back)
+        if(s.retaking)add(pointer?back:pad?'Hold B or press X':'T, Q or C',pointer?effect:back)
+        else add(pointer?back:pad?'Hold B for 2 seconds':late?'Q':'Q or ↓',pad&&mode==='piano'?'Stand up, then use the stick to walk':pointer?effect:back)
       }
       const sound=mode==='piano'?'Let the notes ring':mode==='duet'?'Keep the ripples bright':
         mode==='scope'?'Draw star trails':s.inside==='motel'?'Let the ice ring':
@@ -99,16 +99,17 @@ function openingGuide(device:Device,restored:boolean){
   const touch=device==='touch', mouse=device==='mouse'
   const press=touch?'Tap':mouse?'Click':'Press'
   const action=touch||mouse?'Continue':device==='pad'?'A':'Enter'
-  if(restored)return '<p>'+press+' '+action+' to pick up where you left off. Choose New playthrough to start again. You’ll be asked before your walk is replaced.</p>'
-  const walk=touch||mouse?press+' the platform, then choose Stand up.':press+(device==='pad'?' B':' Q')+' to stand up.'
+  const guest='<p>Play as guest starts a walk without saving it.</p>'
+  if(restored)return '<p>'+press+' '+action+' to pick up where you left off. Choose New playthrough to start again. You’ll be asked before your walk is replaced.</p>'+guest
+  const walk=touch||mouse?press+' the platform, then choose Stand up.':device==='pad'?'Hold B for 2 seconds to stand up.':'Press Q to stand up.'
   const tape=touch||mouse?press+' the recorder on the piano.':press+(device==='pad'?' A':' E')+' to start the tape.'
   return '<p class="recorder">'+tape+' Knock five times on the wood. My tape lets you listen back or try again.</p>'+
-    '<p>Want to walk first? '+walk+'</p><p>You won’t miss the train.</p>'
+    '<p>Want to walk first? '+walk+'</p>'+guest+'<p>You won’t miss the train.</p>'
 }
-export function menu(page:Page,g:Game,device:Device,storage:boolean,first:State|false|null,started=true,restored=false,latest?:State) {
+export function menu(page:Page,g:Game,device:Device,storage:boolean,first:State|false|null,started=true,restored=false,latest?:State,guest=false) {
   const s=g.s,st=g.settings
   const close=btn('dismiss',!started&&restored?'Back to title':'Resume','primary')
-  const safe=storage?'':'<p>Saving is unavailable. Keep this tab open to continue playing.</p>'
+  const safe=guest?'<p>Guest walk · Progress won’t be saved.</p>':storage?'':'<p>Saving is unavailable. Keep this tab open to continue playing.</p>'
   const trip=outing(s)
   const leaving=outside(s)?s.mode==='wide'&&s.reached:completed(s)
   const spread=s.mode==='turn'&&s.opened
@@ -124,15 +125,19 @@ export function menu(page:Page,g:Game,device:Device,storage:boolean,first:State|
       btn('recent',sleeve(latest??s,'Latest walk'),'sleeve')+
       btn('original',sleeve(first,'First walk'),'sleeve')+btn('dismiss','Back to credits','bare'):close
     case 'pause':case 'resume': return title(page==='resume'?'Ready?':latest?'First walk':'Paused')+safe+
-      close+config+help+(latest?btn('credits','Back to credits','bare'):btn('confirm','Start over','bare'))
+      close+config+help+(guest?btn('title','Back to title','bare'):latest?btn('credits','Back to credits','bare'):btn('confirm','Start over','bare'))
+    case 'endGuest':return title('End this guest walk?')+'<p>You won’t be able to return to it.</p>'+
+      btn('dismiss','Keep playing','primary')+btn('title','Back to title')
     case 'confirm':return title('Start over?')+'<p>This replaces your current walk.'+
       (first?' Your first finished visit stays in this '+(storage?'browser':'tab')+
         '. Choose <em>Visit again</em> at the credits to hear it.':'')+'</p>'+
       btn('dismiss','Keep this walk','primary')+btn('reset','Start a new walk')
+    case 'replace':return title('Replace this walk?')+'<p>Your new walk will start at the station. You can’t undo this.</p>'+
+      btn('dismiss','Keep this walk','primary')+btn('replace','Replace this walk')
     case 'controls':
       if(g.sequencing)return title('How to play')+'<p>'+g.helpText(device)+'</p>'+close+config
       if(!started)return title('How to play')+openingGuide(device,restored)+close+config
-      if(s.mode==='credits')return title('How to play')+'<p>Choose Visit again to turn the sky and listen to this walk. Start over takes you back to the first afternoon.</p>'+close+config
+      if(s.mode==='credits')return title('How to play')+'<p>Choose Visit again to turn the sky and listen to this walk. '+(guest?'Back to title ends your guest walk.':'Start over takes you back to the first afternoon.')+'</p>'+close+config
       if(s.mode==='chord')return title('How to play')+'<p>Let the chord ring. The tape will stop on its own.</p>'+close+config
       return title('How to play')+'<p>'+g.helpText(device)+'</p>'+controlGuide(device,g)+
       (s.part===0?'<p class="assurance">You won’t miss the train.</p>':'')+close+config
